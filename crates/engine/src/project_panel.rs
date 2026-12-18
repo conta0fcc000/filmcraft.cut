@@ -197,8 +197,8 @@ impl Default for ProjectPanelPrefs {
     fn default() -> Self {
         ProjectPanelPrefs {
             view: ViewSettings::default(),
-            preview_area: false,
-            thumbnails: false,
+            preview_area: true,
+            thumbnails: true,
             thumbnails_show_effects: true,
             hover_scrub: true,
             thumbnail_controls_all_devices: false,
