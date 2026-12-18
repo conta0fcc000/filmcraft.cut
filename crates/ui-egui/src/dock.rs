@@ -1054,7 +1054,14 @@ mod tests {
             }
         }
 
-        let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower }) = workspace("Compact Editing").root else {
+        let Some(Node::Split {
+            axis: Axis::Y,
+            size: SplitSize::Ratio(upper_height),
+            first: upper,
+            second: lower,
+            ..
+        }) = workspace("Compact Editing").root
+        else {
             panic!("Compact Editing should place the upper workspace above the timeline");
         };
         assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
@@ -1070,7 +1077,14 @@ mod tests {
         assert!(group_contains(&preview, &[PanelKind::Program]));
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
 
-        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline } = *lower else {
+        let Node::Split {
+            axis: Axis::X,
+            size: SplitSize::FixedFirst(width),
+            first: tools,
+            second: timeline,
+            ..
+        } = *lower
+        else {
             panic!("the bottom workspace should give almost all its width to the Timeline");
         };
         assert_eq!(width, TOOLS_WIDTH);
