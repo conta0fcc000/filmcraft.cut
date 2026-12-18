@@ -181,8 +181,8 @@ pub fn display_name(name: &str) -> &str {
     filmcraft_engine::shortcuts::panel_label(name)
 }
 
-pub const WORKSPACES: [&str; 12] =
-    ["Editing", "Compact Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
+pub const WORKSPACES: [&str; 11] =
+    ["Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
 
 /// The user's workspaces file, beside `preferences.json` in the data directory.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
@@ -840,9 +840,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
-        // Compact Editing: media library | preview | inspector above a wide Timeline.
+        // Editing: media library | preview | inspector above a wide Timeline.
         // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
-        "Compact Editing" => vsplit(
+        "Editing" => vsplit(
             Ratio(0.56),
             hsplit(
                 Ratio(0.34),
@@ -1043,7 +1043,7 @@ mod tests {
     }
 
     #[test]
-    fn compact_editing_places_library_preview_and_inspector_above_full_width_timeline() {
+    fn editing_places_library_preview_and_inspector_above_full_width_timeline() {
         fn group_contains(node: &Node<PanelKind>, panels: &[PanelKind]) -> bool {
             match node {
                 Node::Tabs { panels: group, .. } => panels.iter().all(|panel| group.contains(panel)),
@@ -1060,9 +1060,9 @@ mod tests {
             first: upper,
             second: lower,
             ..
-        }) = workspace("Compact Editing").root
+        }) = workspace("Editing").root
         else {
-            panic!("Compact Editing should place the upper workspace above the timeline");
+            panic!("Editing should place the upper workspace above the timeline");
         };
         assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
 
@@ -1111,7 +1111,7 @@ mod tests {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
-            let expected = if w == "Compact Editing" {
+            let expected = if w == "Editing" {
                 vec![SplitSize::FixedFirst(TOOLS_WIDTH)]
             } else {
                 vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
