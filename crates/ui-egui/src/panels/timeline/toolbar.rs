@@ -17,6 +17,7 @@ use egui::{Response, Ui};
 use serde_json::json;
 
 use crate::FilmcraftApp;
+use crate::state::Tool;
 
 /// Shows the Nest toggle, the toolbar's lead member, lit while sequences edit in as nests. The response
 /// goes back through the lead slot to [`after`], which runs the command.
@@ -30,12 +31,37 @@ pub(crate) fn nest(ui: &mut Ui, on: bool) -> Response {
         .response
 }
 
+/// A compact Timeline tool toggle. Picking it goes back through the app's real tool command.
+pub(crate) fn quick_tool(ui: &mut Ui, tool: Tool, active: bool) -> Response {
+    let glyph = match tool {
+        Tool::Selection => "selection_arrow",
+        Tool::Razor => "razor",
+        Tool::Hand => "hand",
+        _ => "selection_arrow",
+    };
+    ToggleButton::new(crate::i18n::t(tool.label()).to_owned(), Bind::given(active))
+        .icon(IconSpec::svg(IconId::new(glyph)))
+        .icon_only()
+        .automation_key(format!("timeline.tool.{tool:?}"))
+        .show(ui)
+        .edit
+        .response
+}
+
 /// Maps what the framework's toolbar buttons reported to engine commands. The commands toggle, so no
 /// `on` parameter is sent.
 pub(crate) fn after(app: &mut FilmcraftApp, ctx: &egui::Context, toolbar: &TimelineToolbar) {
-    // The lead slot's members come back in the order `toolbar_lead` returned them: Nest first.
+    // The lead slot's members come back in the order `toolbar_lead` returned them: Nest,
+    // then the compact Selection, Razor and Hand tool buttons.
     if toolbar.lead.first().is_some_and(Response::clicked) {
         run(app, "sequence.nestSequences", json!({}));
+    }
+    for (index, tool) in [(1, Tool::Selection), (2, Tool::Razor), (3, Tool::Hand)] {
+        if toolbar.lead.get(index).is_some_and(Response::clicked)
+            && let Err(error) = crate::menus::invoke(app, ctx, tool.command_id(), json!({}))
+        {
+            app.ui.status = error;
+        }
     }
     if toolbar.snap.value().is_some() {
         run(app, "sequence.snap", json!({}));
