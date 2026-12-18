@@ -40,6 +40,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             },
             |ui| {
                 FieldGroup::new(tl!("Info")).gap(Gap::Row).show(ui, |ui, _| {
+                    if item.is_none() && sequence.is_none() {
+                        Text::new(tl!("Select a media item or open a sequence to see its details")).show(ui);
+                    }
                     // These optional captions share the track rows' label column. Its width
                     // can change even when the playhead and all track names stay put.
                     let (mut has_video, mut has_dolby, mut has_audio) = (false, false, false);
