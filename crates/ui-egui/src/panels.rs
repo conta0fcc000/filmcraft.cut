@@ -196,7 +196,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::LumetriColor => lumetri::show(app, ui, rect),
         PanelKind::Properties if graphics::graphic_selected(app) => graphics::properties(app, ui, rect),
         PanelKind::Properties if text::caption_selected(app) => text::caption_properties(app, ui, rect),
-        PanelKind::Properties => effect_controls::properties_panel(app, ui, rect),
+        PanelKind::Properties if !effect_controls::selected_clips(app).is_empty() => effect_controls::properties_panel(app, ui, rect),
+        // With no clip, graphic or caption selected, the inspector shows item/sequence details instead of an empty panel.
+        PanelKind::Properties => info::show(app, ui),
         PanelKind::EssentialGraphics => graphics_templates::essential_graphics(app, ui, rect),
         PanelKind::History => misc::history(app, ui, rect),
         PanelKind::Markers => misc::markers(app, ui, rect),
