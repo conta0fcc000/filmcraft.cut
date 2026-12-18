@@ -65,7 +65,8 @@ impl crate::state::CreatorCategory {
         match self {
             Self::Media => PanelKind::Project,
             Self::Audio => PanelKind::EssentialSound,
-            Self::Text | Self::Captions => PanelKind::Text,
+            Self::Text => PanelKind::EssentialGraphics,
+            Self::Captions => PanelKind::Text,
             Self::Stickers | Self::Templates => PanelKind::EssentialGraphics,
             Self::Effects | Self::Transitions | Self::Filters => PanelKind::Effects,
             Self::Adjustments => PanelKind::LumetriColor,
@@ -100,7 +101,8 @@ fn choose_creator_category(app: &mut FilmcraftApp, category: crate::state::Creat
             app.ui.lumetri_grid_folder = None;
         }
         Text => {
-            app.ui.text_tab = "Graphics".into();
+            app.ui.gfx_templates.tab = "browse".into();
+            app.ui.gfx_templates.category = "Titles".into();
             app.ui.lumetri_grid_folder = None;
         }
         Stickers => {
