@@ -1,0 +1,116 @@
+name: Build portable Windows ZIP
+run-name: Portable Windows build (${{ inputs.source_ref }})
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: Branch, tag or commit to compile
+        required: true
+        type: string
+        default: ui/creator-workspace
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-windows-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Windows x64 portable archive
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: 0
+      CARGO_TARGET_DIR: ${{ runner.temp }}/filmcraft-target
+      DIST: ${{ runner.temp }}/filmcraft-dist
+      CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
+      CRAFT_FONTS_REQUIRED: "1"
+      FILMCRAFT_BUILD_CHANNEL: stable
+
+    steps:
+      - name: Harden runner
+        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        with:
+          egress-policy: audit
+
+      - name: Check out the requested FilmCraft source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.source_ref }}
+          persist-credentials: false
+
+      - name: Check out craft-fonts
+        uses: storytold/craft-common-actions/actions/checkout-craft-fonts@main
+        with:
+          ref: b076417b5880bd4154bd22f00695b1d28c6bea83
+
+      - name: Check out craft-i18n
+        uses: storytold/craft-common-actions/actions/checkout-craft-i18n@main
+
+      - id: rust
+        name: Select the repository Rust toolchain
+        uses: storytold/craft-common-actions/actions/rust-channel@main
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Install Rust
+        uses: step-security/dtolnay-rust-toolchain@8dd607977d06adf4ed49b190381e74c17a9dd25f # v1.0.0
+        with:
+          toolchain: ${{ steps.rust.outputs.toolchain }}
+          targets: ${{ steps.rust.outputs.targets }}
+          components: ${{ steps.rust.outputs.components }}
+
+      - name: Install WiX 5.0.2
+        shell: pwsh
+        run: |
+          $tools = Join-Path $env:RUNNER_TEMP 'filmcraft-wix'
+          dotnet tool install --tool-path $tools wix --version 5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
+          $tools | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          & (Join-Path $tools 'wix.exe') extension add -g WixToolset.UI.wixext/5.0.2
+          if ($LASTEXITCODE -ne 0) { throw 'WiX UI extension installation failed.' }
+
+      - name: Ensure compilation has no signing credentials
+        shell: pwsh
+        run: ./packaging/windows/sign.ps1 -CheckBuildEnvironment
+
+      - name: Build FilmCraft and create the portable archive
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64
+
+      - name: Verify portable archive contents
+        shell: pwsh
+        run: |
+          $archives = @(Get-ChildItem -LiteralPath $env:DIST -File -Filter '*-windows-x64-portable.zip')
+          if ($archives.Count -ne 1) { throw "Expected one portable ZIP, found $($archives.Count)." }
+
+          $verify = Join-Path $env:RUNNER_TEMP 'filmcraft-portable-verify'
+          Remove-Item -Recurse -Force $verify -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path $verify | Out-Null
+          Expand-Archive -LiteralPath $archives[0].FullName -DestinationPath $verify
+
+          $required = @('filmcraft.exe', 'filmcraft-cli.exe', 'portable.txt', 'NOTICE')
+          $files = @(Get-ChildItem -LiteralPath $verify -File -Recurse | ForEach-Object { $_.Name })
+          foreach ($name in $required) {
+            if ($name -notin $files) { throw "Portable archive is missing $name." }
+          }
+
+          $marker = Get-ChildItem -LiteralPath $verify -File -Recurse -Filter 'portable.txt' | Select-Object -First 1
+          $markerText = Get-Content -LiteralPath $marker.FullName -Raw
+          if ($markerText -notmatch 'next to filmcraft.exe') {
+            throw 'portable.txt does not describe the adjacent data-folder behavior.'
+          }
+          Write-Output "Verified $($archives[0].Name): GUI, CLI, notices and portable marker are present."
+
+      - name: Upload the portable ZIP
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: filmcraft-windows-x64-portable
+          path: ${{ env.DIST }}/*-windows-x64-portable.zip
+          if-no-files-found: error
+          retention-days: 14
+          compression-level: 0
