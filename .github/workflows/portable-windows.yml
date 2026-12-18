@@ -2,6 +2,14 @@ name: Build portable Windows ZIP
 run-name: Portable Windows build (${{ inputs.source_ref }})
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "crates/ui-egui/**"
+      - "crates/engine/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "packaging/windows/**"
   workflow_dispatch:
     inputs:
       source_ref:
@@ -40,7 +48,7 @@ jobs:
       - name: Check out the requested FilmCraft source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ inputs.source_ref }}
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.source_ref || github.sha }}
           persist-credentials: false
 
       - name: Check out craft-fonts
