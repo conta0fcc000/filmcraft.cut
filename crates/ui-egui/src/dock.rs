@@ -528,8 +528,6 @@ pub fn saved_docking(prefs: &WorkspacePrefs, name: &str) -> Layout {
     saved_workspace(prefs, name).layout().clone()
 }
 
-
-
 /// Wire differences with the craft-ui v2 workspace used by the previous desktop app.
 mod workspace_compat {
     use super::{Layout, Workspace, array_of};
@@ -887,11 +885,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(
                     Ratio(0.24),
                     tabs(&[Source], 0),
-                    hsplit(
-                        Ratio(0.68),
-                        tabs(&[Program], 0),
-                        vsplit(Ratio(0.42), tabs(&[Properties], 0), tabs(&[EffectControls, Info, Metadata], 0)),
-                    ),
+                    hsplit(Ratio(0.68), tabs(&[Program], 0), vsplit(Ratio(0.42), tabs(&[Properties], 0), tabs(&[EffectControls, Info, Metadata], 0))),
                 ),
             ),
             bottom_editing(),
@@ -1245,7 +1239,14 @@ mod tests {
         assert_eq!(*size, SplitSize::FixedFirst(300.0));
         assert_eq!(saved_docking(&prefs, "Broken"), workspace("Broken"));
         let saved = SavedWorkspace { name: "Mine".into(), workspace: serde_json::to_value(Workspace::new(mine.clone())).unwrap(), ..Default::default() };
-        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true, creator_layout_version: CREATOR_LAYOUT_VERSION };
+        let prefs = WorkspacePrefs {
+            saved: vec![saved],
+            current: "Mine".into(),
+            last: None,
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
+        };
         let text = serde_json::to_string(&prefs).unwrap();
         assert!(!text.contains("\"layout\":{\"Split\""), "{text}");
         let back: WorkspacePrefs = serde_json::from_str(&text).unwrap();
@@ -1535,7 +1536,7 @@ mod tests {
                 last: None,
                 lined_script_builtin: true,
                 tools_width_fitted: true,
-            creator_layout_version: CREATOR_LAYOUT_VERSION,
+                creator_layout_version: CREATOR_LAYOUT_VERSION,
             };
             let text = serde_json::to_string(&prefs).unwrap();
             assert_eq!(saved_docking(&serde_json::from_str(&text).unwrap(), "Mine"), *layout, "{text}");
