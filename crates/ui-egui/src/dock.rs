@@ -843,6 +843,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
         // Editing: media library | preview | inspector above a wide Timeline.
         // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
         "Editing" => vsplit(
+            // The upper panels and the Timeline get comparable working height on a typical desktop window.
             Ratio(0.56),
             hsplit(
                 Ratio(0.34),
