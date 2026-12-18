@@ -94,9 +94,39 @@ jobs:
         shell: pwsh
         run: ./packaging/windows/sign.ps1 -CheckBuildEnvironment
 
-      - name: Build FilmCraft and create the portable archive
+      - name: Prepare stable Windows release environment
         shell: pwsh
-        run: ./packaging/windows/package.ps1 -Arch x64
+        run: |
+          @(
+            'CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static'
+            'FILMCRAFT_REQUIRE_WINRES=1'
+            'FILMCRAFT_BUILD_CHANNEL=stable'
+          ) | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          Write-Output "Runner: $env:RUNNER_OS / $env:RUNNER_ARCH"
+          Write-Output "Commit: $(git rev-parse HEAD)"
+          Write-Output "Rust:"
+          rustc --version
+          cargo --version
+          Write-Output "Available disk space:"
+          Get-PSDrive -Name C | Format-Table Name, Used, Free
+
+      - name: Compile FilmCraft binaries (verbose)
+        shell: pwsh
+        run: |
+          cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target x86_64-pc-windows-msvc -vv
+          if ($LASTEXITCODE -ne 0) { throw "Cargo build failed with exit code $LASTEXITCODE." }
+
+          $bin = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc\release'
+          foreach ($name in @('filmcraft.exe', 'filmcraft-cli.exe')) {
+            $path = Join-Path $bin $name
+            if (-not (Test-Path -LiteralPath $path)) { throw "Cargo build did not produce $name." }
+            Get-Item -LiteralPath $path | Format-Table Name, Length, LastWriteTime
+          }
+
+      - name: Package MSI and portable ZIP without rebuilding
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64 -SkipBuild
 
       - name: Verify portable archive contents
         shell: pwsh
