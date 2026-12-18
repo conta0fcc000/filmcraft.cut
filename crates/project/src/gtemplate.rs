@@ -730,6 +730,50 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         t.graphic.roll = Roll { mode: RollMode::CrawlLeft, start_off_screen: true, end_off_screen: true, ..Default::default() };
         v.push(t);
     }
+    // Original, editable sticker-style graphics. They live in the same real template browser
+    // as titles and lower thirds, so they inherit search, thumbnails, drag-and-drop and Apply.
+    let make_sticker = |id: &str, name: &str, label_text: &str, shape_kind: u32, color: u32, radius: f64, sides: f64| {
+        let mut badge = shape(1, "Badge", shape_kind, (960.0, 540.0), (660.0, 420.0), color);
+        if radius > 0.0 {
+            set(&mut badge, "corner_radius", ParamValue::Float(radius));
+        }
+        if sides >= 3.0 {
+            set(&mut badge, "sides", ParamValue::Float(sides));
+        }
+        set(&mut badge, "stroke", ParamValue::Bool(true));
+        set(&mut badge, "stroke_color", rgb(0xffffff));
+        set(&mut badge, "stroke_width", ParamValue::Float(18.0));
+        set(&mut badge, "shadow", ParamValue::Bool(true));
+        set(&mut badge, "shadow_distance", ParamValue::Float(14.0));
+        set(&mut badge, "shadow_blur", ParamValue::Float(28.0));
+        let mut label = text(2, "Label", label_text, (960.0, 550.0), 142.0, "Bold");
+        set(&mut label, "align", ParamValue::Choice(1));
+        set(&mut label, "fill_color", rgb(0xffffff));
+        set(&mut label, "tracking", ParamValue::Float(45.0));
+        builtin(
+            id,
+            name,
+            "Stickers",
+            "An original, editable badge graphic for a video title or callout.",
+            5,
+            vec![badge, label],
+            vec![
+                ctl("label", "Text", 2, "text"),
+                ctl("badge_color", "Badge Color", 1, "fill_color"),
+                ctl("text_color", "Text Color", 2, "fill_color"),
+                ctl("outline_color", "Outline Color", 1, "stroke_color"),
+                slider("outline_width", "Outline Width", 1, "stroke_width", 0.0, 40.0),
+            ],
+        )
+    };
+    v.extend([
+        make_sticker("sticker-new", "Sticker – New", "NEW", 1, 0x0f766e, 0.0, 0.0),
+        make_sticker("sticker-sale", "Sticker – Sale", "SALE", 2, 0xea580c, 0.0, 12.0),
+        make_sticker("sticker-wow", "Sticker – Wow", "WOW!", 2, 0x7c3aed, 0.0, 10.0),
+        make_sticker("sticker-ok", "Sticker – OK", "OK", 1, 0x15803d, 0.0, 0.0),
+        make_sticker("sticker-tip", "Sticker – Tip", "TIP", 0, 0xca8a04, 82.0, 0.0),
+    ]);
+
     v
 }
 
@@ -755,7 +799,7 @@ mod tests {
         let mut ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
         ids.dedup();
         assert_eq!(ids.len(), all.len());
-        for cat in ["Lower Thirds", "Titles", "End Credits", "Callouts"] {
+        for cat in ["Lower Thirds", "Titles", "End Credits", "Callouts", "Stickers"] {
             assert!(all.iter().any(|t| t.category == cat), "{cat}");
         }
         for t in all {
