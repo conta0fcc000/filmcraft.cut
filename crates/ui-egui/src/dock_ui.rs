@@ -30,6 +30,138 @@ use crate::{FilmcraftApp, panels};
 /// The label of the main window's dock area.
 pub(crate) const DOCK_KEY: &str = "Panels";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum CreatorCategory {
+    Media,
+    Audio,
+    Text,
+    Graphics,
+    Effects,
+    Transitions,
+    Captions,
+    Color,
+    More,
+}
+
+impl CreatorCategory {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Media => tl!("Media"),
+            Self::Audio => tl!("Audio"),
+            Self::Text => tl!("Text"),
+            Self::Graphics => tl!("Graphics"),
+            Self::Effects => tl!("Effects"),
+            Self::Transitions => tl!("Transitions"),
+            Self::Captions => tl!("Captions"),
+            Self::Color => tl!("Color"),
+            Self::More => tl!("More"),
+        }
+    }
+
+    fn glyph(self) -> &'static str {
+        match self {
+            Self::Media => "▣",
+            Self::Audio => "♫",
+            Self::Text => "T",
+            Self::Graphics => "✦",
+            Self::Effects => "✧",
+            Self::Transitions => "⇄",
+            Self::Captions => "CC",
+            Self::Color => "◐",
+            Self::More => "•••",
+        }
+    }
+
+    fn panel(self) -> PanelKind {
+        match self {
+            Self::Media => PanelKind::Project,
+            Self::Audio => PanelKind::EssentialSound,
+            Self::Text | Self::Captions => PanelKind::Text,
+            Self::Graphics => PanelKind::EssentialGraphics,
+            Self::Effects | Self::Transitions => PanelKind::Effects,
+            Self::Color => PanelKind::LumetriColor,
+            Self::More => PanelKind::Markers,
+        }
+    }
+
+    const ALL: [Self; 9] = [
+        Self::Media,
+        Self::Audio,
+        Self::Text,
+        Self::Graphics,
+        Self::Effects,
+        Self::Transitions,
+        Self::Captions,
+        Self::Color,
+        Self::More,
+    ];
+}
+
+/// The active category follows the real panel shown in the left content group.
+/// Captions and transitions reuse FilmCraft's existing Text and Effects panels.
+fn creator_category(app: &FilmcraftApp, panel: PanelKind) -> Option<CreatorCategory> {
+    if app.ui.mode != crate::state::Mode::Edit || app.ui.workspace != "Editing" {
+        return None;
+    }
+
+    Some(match panel {
+        PanelKind::Project | PanelKind::MediaBrowser | PanelKind::Libraries => CreatorCategory::Media,
+        PanelKind::EssentialSound | PanelKind::AudioTrackMixer | PanelKind::AudioClipMixer => CreatorCategory::Audio,
+        PanelKind::Text if app.ui.text_tab == "Captions" => CreatorCategory::Captions,
+        PanelKind::Text | PanelKind::Script | PanelKind::TextToSpeech => CreatorCategory::Text,
+        PanelKind::EssentialGraphics => CreatorCategory::Graphics,
+        PanelKind::Effects if app.ui.expanded_fx.iter().any(|folder| folder == "Video Transitions") => CreatorCategory::Transitions,
+        PanelKind::Effects => CreatorCategory::Effects,
+        PanelKind::LumetriColor | PanelKind::LumetriScopes => CreatorCategory::Color,
+        PanelKind::Markers | PanelKind::History => CreatorCategory::More,
+        _ => return None,
+    })
+}
+
+/// Draw the CapCut-inspired category strip above the existing FilmCraft content panel.
+/// The buttons only activate native panels; they do not replace or simulate their features.
+fn creator_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) -> Rect {
+    const BAR_HEIGHT: f32 = 38.0;
+    let Some(active) = creator_category(app, panel) else {
+        return rect;
+    };
+    let nav_rect = Rect::from_min_size(rect.min, egui::vec2(rect.width(), BAR_HEIGHT.min(rect.height())));
+    let mut nav = ui.new_child(egui::UiBuilder::new().max_rect(nav_rect).id_salt("creator-category-bar"));
+    nav.set_clip_rect(nav_rect.intersect(ui.clip_rect()));
+
+    let mut chosen = None;
+    nav.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 4.0;
+        for category in CreatorCategory::ALL {
+            let label = format!("{} {}", category.glyph(), category.label());
+            let response = ui.selectable_label(active == category, label);
+            if response.clicked() {
+                chosen = Some(category);
+            }
+        }
+    });
+
+    if let Some(category) = chosen {
+        match category {
+            CreatorCategory::Text => app.ui.text_tab = "Transcript".into(),
+            CreatorCategory::Captions => app.ui.text_tab = "Captions".into(),
+            CreatorCategory::Effects => {
+                app.ui.effects_search.clear();
+                app.ui.expanded_fx = vec!["Video Effects".into(), "Audio Effects".into()];
+            }
+            CreatorCategory::Transitions => {
+                app.ui.effects_search.clear();
+                app.ui.expanded_fx = vec!["Video Transitions".into()];
+            }
+            _ => {}
+        }
+        app.show_panel(category.panel());
+    }
+
+    let content_top = nav_rect.max.y.min(rect.max.y);
+    Rect::from_min_max(egui::pos2(rect.min.x, content_top), rect.max)
+}
+
 /// `a`/`b` per split level from the root, as in `dock.gutter.<path>`.
 fn path_id(path: &[bool]) -> String {
     path.iter().map(|second| if *second { 'b' } else { 'a' }).collect()
@@ -588,7 +720,8 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         if *panel == PanelKind::Timeline {
             crate::framework::host_canvas(ui.ctx(), child.scope_id());
         }
-        panels::show(self.app, &mut child, *panel, rect);
+        let content_rect = creator_category_bar(self.app, &mut child, *panel, rect);
+        panels::show(self.app, &mut child, *panel, content_rect);
         // The body fills its frame; allocating it lets a floated panel take its full size.
         ui.allocate_rect(rect, Sense::hover());
     }
