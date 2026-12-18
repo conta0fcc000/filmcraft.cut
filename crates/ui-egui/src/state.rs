@@ -557,6 +557,23 @@ impl Default for LumetriView {
     }
 }
 
+/// The active tool category in the Creator editing workspace.
+/// Kept in UI preferences so the editor returns to the last library the user opened.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize, craft::ui::contract::MemoProps, craft::ui::contract::PlainData)]
+pub enum CreatorCategory {
+    #[default]
+    Media,
+    Audio,
+    Text,
+    Stickers,
+    Effects,
+    Transitions,
+    Captions,
+    Filters,
+    Adjustments,
+    Templates,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct UiState {
     #[serde(skip)]
@@ -646,6 +663,9 @@ pub struct UiState {
     pub tool_rail: crate::panels::tools::ToolRailState,
     pub mode: Mode,
     pub workspace: String,
+    /// The category selected in the global Creator toolbar.
+    #[serde(default)]
+    pub creator_category: CreatorCategory,
     /// The panel arrangement in use: craft-ui's frame tree and floating windows.
     pub dock: crate::dock::Layout,
     /// Where each panel closed while floating was ([x, y, width, height]): opening it again
@@ -909,6 +929,7 @@ impl Default for UiState {
             tool_rail: Default::default(),
             mode: Mode::Edit,
             workspace: "Editing".into(),
+            creator_category: CreatorCategory::Media,
             closed_floating: vec![],
             dock: crate::dock::workspace("Editing"),
             focused: PanelKind::Timeline,
