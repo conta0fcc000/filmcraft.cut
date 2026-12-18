@@ -11,6 +11,7 @@ on:
       - "Cargo.lock"
       - "packaging/windows/**"
   pull_request:
+    types: [opened, reopened, synchronize, ready_for_review, edited]
     branches: [main]
     paths:
       - "crates/ui-egui/**"
