@@ -21,7 +21,7 @@
   },
   "compact": {
     "size.bar.title": 38,
-    "size.panel_header": 32,
+    "size.panel_header": 36,
     "size.row.item": 28,
     "size.row.menu": 28,
     "size.row.tree": 24,
