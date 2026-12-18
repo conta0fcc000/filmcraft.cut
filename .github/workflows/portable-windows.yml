@@ -10,6 +10,14 @@ on:
       - "Cargo.toml"
       - "Cargo.lock"
       - "packaging/windows/**"
+  pull_request:
+    branches: [main]
+    paths:
+      - "crates/ui-egui/**"
+      - "crates/engine/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "packaging/windows/**"
   workflow_dispatch:
     inputs:
       source_ref:
@@ -28,7 +36,7 @@ concurrency:
 jobs:
   build:
     name: Windows x64 portable archive
-    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 120
     env:
