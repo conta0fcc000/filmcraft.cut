@@ -28,6 +28,7 @@ concurrency:
 jobs:
   build:
     name: Windows x64 portable archive
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main'
     runs-on: windows-latest
     timeout-minutes: 120
     env:
