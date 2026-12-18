@@ -244,7 +244,7 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
     }
     settings(app, ui, which);
     if which == Which::Program {
-        let fullscreen = IconButton::new(IconId::new("maximize")).label(tl!("Full Screen Program Monitor")).automation_key("program.fullScreen").show(ui);
+        let fullscreen = IconButton::new(IconId::new("maximize_2")).label(tl!("Full Screen Program Monitor")).automation_key("program.fullScreen").show(ui);
         if fullscreen.response.clicked()
             && let Err(error) = crate::menus::invoke(app, ui.ctx(), "view.fullScreenProgram", json!({}))
         {
