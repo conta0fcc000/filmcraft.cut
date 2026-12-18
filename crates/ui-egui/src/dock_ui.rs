@@ -44,17 +44,17 @@ enum CreatorCategory {
 }
 
 impl CreatorCategory {
-    fn label(self) -> &'static str {
+    fn label(self) -> String {
         match self {
-            Self::Media => tl!("Media"),
-            Self::Audio => tl!("Audio"),
-            Self::Text => tl!("Text"),
-            Self::Graphics => tl!("Graphics"),
-            Self::Effects => tl!("Effects"),
-            Self::Transitions => tl!("Transitions"),
-            Self::Captions => tl!("Captions"),
-            Self::Color => tl!("Color"),
-            Self::More => tl!("More"),
+            Self::Media => tl!("Media").to_string(),
+            Self::Audio => tl!("Audio").to_string(),
+            Self::Text => tl!("Text").to_string(),
+            Self::Graphics => tl!("Graphics").to_string(),
+            Self::Effects => tl!("Effects").to_string(),
+            Self::Transitions => tl!("Transitions").to_string(),
+            Self::Captions => tl!("Captions").to_string(),
+            Self::Color => tl!("Color").to_string(),
+            Self::More => tl!("More").to_string(),
         }
     }
 
