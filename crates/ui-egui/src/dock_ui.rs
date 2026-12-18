@@ -153,19 +153,13 @@ fn creator_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, body: Rect) -
     const ITEM_GAP: f32 = 4.0;
     const BAR_PADDING: f32 = 8.0;
 
-    let columns = ((body.width() + ITEM_GAP) / (BUTTON_WIDTH + ITEM_GAP))
-        .floor()
-        .max(1.0)
-        .min(crate::state::CreatorCategory::ALL.len() as f32);
+    let columns = ((body.width() + ITEM_GAP) / (BUTTON_WIDTH + ITEM_GAP)).floor().max(1.0).min(crate::state::CreatorCategory::ALL.len() as f32);
     let rows = (crate::state::CreatorCategory::ALL.len() as f32 / columns).ceil();
     let bar_height = rows * BUTTON_HEIGHT + (rows - 1.0) * ITEM_GAP + BAR_PADDING * 2.0;
     let nav_rect = Rect::from_min_size(body.min, egui::vec2(body.width(), bar_height.min(body.height())));
 
     ui.painter().rect_filled(nav_rect, egui::CornerRadius::ZERO, ui.visuals().panel_fill);
-    ui.painter().line_segment(
-        [nav_rect.left_bottom(), nav_rect.right_bottom()],
-        ui.visuals().widgets.noninteractive.bg_stroke,
-    );
+    ui.painter().line_segment([nav_rect.left_bottom(), nav_rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
     let mut nav = ui.new_child(egui::UiBuilder::new().max_rect(nav_rect).id_salt("creator-global-category-bar"));
     nav.set_clip_rect(nav_rect.intersect(ui.clip_rect()));
@@ -478,11 +472,7 @@ impl FilmcraftApp {
     }
 
     pub(crate) fn dock_area(&mut self, ui: &mut egui::Ui, body: Rect) {
-        let body = if self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing" {
-            creator_category_bar(self, ui, body)
-        } else {
-            body
-        };
+        let body = if self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing" { creator_category_bar(self, ui, body) } else { body };
         let ctx = ui.ctx().clone();
         let open = self.open_sequences();
         let active = self.session.state.active_sequence.map(|id| id.0);
