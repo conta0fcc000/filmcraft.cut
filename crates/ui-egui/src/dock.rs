@@ -841,6 +841,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             bottom_editing(),
         ),
         // Editing: media library | preview | inspector above a wide Timeline.
+        // Keep the Program monitor central and the contextual Info/Properties inspector to its right.
         // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
         "Editing" => vsplit(
             // The upper panels and the Timeline get comparable working height on a typical desktop window.
