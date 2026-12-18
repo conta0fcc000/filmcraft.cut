@@ -181,8 +181,8 @@ pub fn display_name(name: &str) -> &str {
     filmcraft_engine::shortcuts::panel_label(name)
 }
 
-pub const WORKSPACES: [&str; 11] =
-    ["Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
+pub const WORKSPACES: [&str; 12] =
+    ["Editing", "Compact Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
 
 /// The user's workspaces file, beside `preferences.json` in the data directory.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
@@ -840,6 +840,19 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
+        "Compact Editing" => vsplit(
+            Ratio(0.64),
+            hsplit(
+                Ratio(0.24),
+                tabs(&[Project, MediaBrowser, Libraries, Effects, Markers, History, Text, Script], 0),
+                hsplit(
+                    Ratio(0.7),
+                    tabs(&[Program, Source], 0),
+                    tabs(&[Properties, EffectControls, EssentialGraphics, EssentialSound, AudioClipMixer, Metadata, Info, TextToSpeech], 0),
+                ),
+            ),
+            bottom_editing(),
+        ),
         "Color" => hsplit(
             Ratio(0.79),
             vsplit(
@@ -1025,6 +1038,38 @@ mod tests {
             assert!(d.contains(&PanelKind::Timeline), "{w}");
             assert!(d.contains(&PanelKind::Program), "{w}");
         }
+    }
+
+    #[test]
+    fn compact_editing_places_library_preview_and_inspector_above_timeline() {
+        fn has_group(node: &Node<PanelKind>, first: PanelKind, second: PanelKind) -> bool {
+            match node {
+                Node::Tabs { panels, .. } => panels.contains(&first) && panels.contains(&second),
+                Node::Split { first: left, second: right, .. } => {
+                    has_group(left, first, second) || has_group(right, first, second)
+                }
+                _ => false,
+            }
+        }
+
+        fn contains_panel(node: &Node<PanelKind>, panel: PanelKind) -> bool {
+            match node {
+                Node::Tabs { panels, .. } => panels.contains(&panel),
+                Node::Split { first, second, .. } => {
+                    contains_panel(first, panel) || contains_panel(second, panel)
+                }
+                _ => false,
+            }
+        }
+
+        let Some(Node::Split { axis: Axis::Y, first: upper, second: lower, .. }) = workspace("Compact Editing").root else {
+            panic!("Compact Editing should place the upper workspace above the timeline");
+        };
+
+        assert!(has_group(&upper, PanelKind::Project, PanelKind::MediaBrowser));
+        assert!(has_group(&upper, PanelKind::Program, PanelKind::Source));
+        assert!(has_group(&upper, PanelKind::Properties, PanelKind::EffectControls));
+        assert!(contains_panel(&lower, PanelKind::Timeline));
     }
 
     /// The fixed sizes of a tree's splits, depth first.
