@@ -71,8 +71,6 @@ jobs:
           dotnet tool install --tool-path $tools wix --version 5.0.2
           if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
           $tools | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          & (Join-Path $tools 'wix.exe') extension add -g WixToolset.UI.wixext/5.0.2
-          if ($LASTEXITCODE -ne 0) { throw 'WiX UI extension installation failed.' }
 
       - name: Ensure compilation has no signing credentials
         shell: pwsh
