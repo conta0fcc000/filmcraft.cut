@@ -158,8 +158,9 @@ pub type Actions = Vec<(String, Value)>;
 /// The footer's host actions, by their place as `MediaBin` counts them: the end actions, then the others.
 const CLEAR: usize = 0;
 const NEW_ITEM: usize = 1;
-const FIND: usize = 2;
-const AUTOMATE: usize = 3;
+const IMPORT: usize = 2;
+const FIND: usize = 3;
+const AUTOMATE: usize = 4;
 
 /// The framework's name column.
 pub(crate) const NAME: ColumnKey = ColumnKey::new("name");
@@ -680,7 +681,7 @@ fn icon_sort_columns() -> Vec<ColumnSpec> {
 /// The footer's host actions, as production orders them from the end edge: Clear and New Item (a menu, and a drop
 /// target that makes a sequence from the dropped clips, #2855) between New Bin and the end edge, then Find and
 /// Automate to Sequence past New Bin. Returns the end actions and the others.
-fn footer_actions(app: &FilmcraftApp) -> ([FooterAction; 2], [FooterAction; 2]) {
+fn footer_actions(app: &FilmcraftApp) -> ([FooterAction; 2], [FooterAction; 3]) {
     let clear = crate::panels::project_views::clear_params(&app.session.state.project_selection, app.ui.project_panel.selected_bin);
     // in the order of CLEAR and NEW_ITEM, then FIND and AUTOMATE
     let end = [
@@ -691,6 +692,7 @@ fn footer_actions(app: &FilmcraftApp) -> ([FooterAction; 2], [FooterAction; 2]) 
             .accepts_drops::<ListDrag<ProjectKey>>(|drag| drag.keys.iter().any(|key| matches!(key, ProjectKey::Item(_)))),
     ];
     let others = [
+        FooterAction::new(IconId::new("import"), tl!("Import")).key("button.project.import"),
         FooterAction::new(IconId::new("search"), tl!("Find")).key("button.find"),
         FooterAction::new(IconId::new("automate"), tl!("Automate to Sequence"))
             .key("button.clip.automateToSequence")
@@ -1103,6 +1105,11 @@ fn apply_events(
                     // Production's menu hangs from the button, however it was pressed.
                     let anchor = new_item.map_or(Anchor::Pointer, Anchor::Rect);
                     app.ui.project_panel.menu = Some(HeldMenu { panel, target: MenuTarget::NewItem, anchor });
+                }
+                IMPORT => {
+                    let shown = shown_bin_of(app, panel);
+                    let params = if shown == app.session.project.root.id { json!({}) } else { json!({"bin": shown.0}) };
+                    actions.push(("file.import".into(), params));
                 }
                 FIND => actions.push(("edit.find".into(), json!({}))),
                 AUTOMATE => actions.push(("clip.automateToSequence".into(), json!({}))),
