@@ -840,18 +840,20 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
+        // Compact Editing: media library | preview | inspector above a wide Timeline.
+        // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
         "Compact Editing" => vsplit(
-            Ratio(0.64),
+            Ratio(0.56),
             hsplit(
-                Ratio(0.24),
+                Ratio(0.34),
                 tabs(&[Project, MediaBrowser, Libraries, Effects, Markers, History, Text, Script], 0),
                 hsplit(
-                    Ratio(0.7),
+                    Ratio(0.52),
                     tabs(&[Program, Source], 0),
                     tabs(&[Properties, EffectControls, EssentialGraphics, EssentialSound, AudioClipMixer, Metadata, Info, TextToSpeech], 0),
                 ),
             ),
-            bottom_editing(),
+            hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
         ),
         "Color" => hsplit(
             Ratio(0.79),
@@ -1041,35 +1043,39 @@ mod tests {
     }
 
     #[test]
-    fn compact_editing_places_library_preview_and_inspector_above_timeline() {
-        fn has_group(node: &Node<PanelKind>, first: PanelKind, second: PanelKind) -> bool {
+    fn compact_editing_places_library_preview_and_inspector_above_full_width_timeline() {
+        fn group_contains(node: &Node<PanelKind>, panels: &[PanelKind]) -> bool {
             match node {
-                Node::Tabs { panels, .. } => panels.contains(&first) && panels.contains(&second),
-                Node::Split { first: left, second: right, .. } => {
-                    has_group(left, first, second) || has_group(right, first, second)
-                }
-                _ => false,
-            }
-        }
-
-        fn contains_panel(node: &Node<PanelKind>, panel: PanelKind) -> bool {
-            match node {
-                Node::Tabs { panels, .. } => panels.contains(&panel),
+                Node::Tabs { panels: group, .. } => panels.iter().all(|panel| group.contains(panel)),
                 Node::Split { first, second, .. } => {
-                    contains_panel(first, panel) || contains_panel(second, panel)
+                    group_contains(first, panels) || group_contains(second, panels)
                 }
                 _ => false,
             }
         }
 
-        let Some(Node::Split { axis: Axis::Y, first: upper, second: lower, .. }) = workspace("Compact Editing").root else {
+        let Some(Node::Split { axis: Axis::Y, size: Ratio(upper_height), first: upper, second: lower }) = workspace("Compact Editing").root else {
             panic!("Compact Editing should place the upper workspace above the timeline");
         };
+        assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
 
-        assert!(has_group(&upper, PanelKind::Project, PanelKind::MediaBrowser));
-        assert!(has_group(&upper, PanelKind::Program, PanelKind::Source));
-        assert!(has_group(&upper, PanelKind::Properties, PanelKind::EffectControls));
-        assert!(contains_panel(&lower, PanelKind::Timeline));
+        let Node::Split { axis: Axis::X, first: library, second: preview_inspector, .. } = *upper else {
+            panic!("the upper workspace should have three columns");
+        };
+        let Node::Split { axis: Axis::X, first: preview, second: inspector, .. } = *preview_inspector else {
+            panic!("the upper workspace should have a preview and an inspector");
+        };
+
+        assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
+        assert!(group_contains(&preview, &[PanelKind::Program]));
+        assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
+
+        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline } = *lower else {
+            panic!("the bottom workspace should give almost all its width to the Timeline");
+        };
+        assert_eq!(width, TOOLS_WIDTH);
+        assert!(group_contains(&tools, &[PanelKind::Tools]));
+        assert!(group_contains(&timeline, &[PanelKind::Timeline]));
     }
 
     /// The fixed sizes of a tree's splits, depth first.
@@ -1085,14 +1091,18 @@ mod tests {
         }
     }
 
-    /// In every built-in workspace Tools and the Audio Meters keep their widths as the window
-    /// resizes; every other group resizes with it.
+    /// The built-in workspaces keep their utility rails at fixed widths; other groups resize.
     #[test]
-    fn workspaces_fix_only_tools_and_meters() {
+    fn workspaces_fix_only_their_utility_rails() {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
-            assert_eq!(fixed, vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)], "{w}");
+            let expected = if w == "Compact Editing" {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH)]
+            } else {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
+            };
+            assert_eq!(fixed, expected, "{w}");
         }
     }
 
