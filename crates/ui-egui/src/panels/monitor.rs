@@ -632,15 +632,15 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect, which: Which)
             .footer(|ui, _| {
                 let mut app = app.borrow_mut();
                 crate::panels::monitor_controls::controls(&mut app, ui, which, &strip);
-                // The strip stands in from the panel's sides as the controls bar's content does, as production's.
+                if show_transport {
+                    crate::panels::monitor_transport::row(&mut app, ui, which);
+                }
+                // Keep the time ruler below the playback controls, matching the preview-first layout.
                 Stack::new()
                     .fill_width()
                     .pad(craft::ui::contract::Pad::Regular)
                     .pad_edges(craft::ui::contract::PadEdges::Inline)
                     .show(ui, |ui, _| crate::panels::monitor_time::strip(&mut app, ui, which, &strip));
-                if show_transport {
-                    crate::panels::monitor_transport::row(&mut app, ui, which);
-                }
             })
             .show_at(ui, rect, |ui, body| {
                 // The picture stands clear of the timecode row under it.
