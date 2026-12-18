@@ -1054,7 +1054,7 @@ mod tests {
             }
         }
 
-        let Some(Node::Split { axis: Axis::Y, size: Ratio(upper_height), first: upper, second: lower }) = workspace("Compact Editing").root else {
+        let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower }) = workspace("Compact Editing").root else {
             panic!("Compact Editing should place the upper workspace above the timeline");
         };
         assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
