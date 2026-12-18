@@ -850,7 +850,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(
                     Ratio(0.52),
                     tabs(&[Program, Source], 0),
-                    tabs(&[Properties, EffectControls, EssentialGraphics, EssentialSound, AudioClipMixer, Metadata, Info, TextToSpeech], 0),
+                    tabs(&[Info, Properties, EffectControls, EssentialGraphics, EssentialSound, AudioClipMixer, Metadata, TextToSpeech], 0),
                 ),
             ),
             hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
@@ -1044,6 +1044,14 @@ mod tests {
 
     #[test]
     fn editing_places_library_preview_and_inspector_above_full_width_timeline() {
+        fn group_shows(node: &Node<PanelKind>, panel: PanelKind) -> bool {
+            match node {
+                Node::Tabs { panels, active, .. } => panels.get(*active) == Some(&panel),
+                Node::Split { first, second, .. } => group_shows(first, panel) || group_shows(second, panel),
+                _ => false,
+            }
+        }
+
         fn group_contains(node: &Node<PanelKind>, panels: &[PanelKind]) -> bool {
             match node {
                 Node::Tabs { panels: group, .. } => panels.iter().all(|panel| group.contains(panel)),
@@ -1076,6 +1084,7 @@ mod tests {
         assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
         assert!(group_contains(&preview, &[PanelKind::Program]));
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
+        assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
 
         let Node::Split {
             axis: Axis::X,
