@@ -1,5 +1,5 @@
 name: Build portable Windows ZIP
-run-name: Portable Windows build (${{ inputs.source_ref }})
+run-name: Build portable Windows ZIP
 
 on:
   push:
