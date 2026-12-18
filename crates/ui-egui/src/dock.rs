@@ -1083,6 +1083,7 @@ mod tests {
 
         assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
         assert!(group_contains(&library, &[PanelKind::EssentialGraphics]), "the graphics template library should sit with the media and effects panels");
+        assert!(!group_contains(&inspector, &[PanelKind::EssentialGraphics]), "graphic templates should not take an inspector tab");
         assert!(group_contains(&preview, &[PanelKind::Program]));
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
         assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
