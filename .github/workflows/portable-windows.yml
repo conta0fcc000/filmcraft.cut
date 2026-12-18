@@ -33,8 +33,8 @@ jobs:
     env:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: 0
-      CARGO_TARGET_DIR: ${{ runner.temp }}/filmcraft-target
-      DIST: ${{ runner.temp }}/filmcraft-dist
+      CARGO_TARGET_DIR: target
+      DIST: ${{ github.workspace }}/dist/portable
       CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
       CRAFT_FONTS_REQUIRED: "1"
       FILMCRAFT_BUILD_CHANNEL: stable
