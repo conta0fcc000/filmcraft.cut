@@ -840,8 +840,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
-        // Editing: a focused media/library column, broad Program preview, contextual inspector,
-        // and a full-width Timeline with the Tools and Audio Meters on its lower rail.
+        // Editing: the media library, Source and Program monitors, and two always-visible
+        // inspector sections above a full-width Timeline. Source stays beside Program so both
+        // monitors remain immediately available to FilmCraft's source-editing workflows.
         "Editing" => vsplit(
             Ratio(0.58),
             hsplit(
@@ -866,7 +867,15 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                     ],
                     0,
                 ),
-                hsplit(Ratio(0.72), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
+                hsplit(
+                    Ratio(0.24),
+                    tabs(&[Source], 0),
+                    hsplit(
+                        Ratio(0.68),
+                        tabs(&[Program], 0),
+                        vsplit(Ratio(0.42), tabs(&[Properties], 0), tabs(&[EffectControls, Info, Metadata], 0)),
+                    ),
+                ),
             ),
             bottom_editing(),
         ),
