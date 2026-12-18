@@ -317,7 +317,7 @@ fn pick_row(app: &mut FilmcraftApp, ctx: &egui::Context, key: &RowKind, filter: 
 }
 
 /// The width above which the Color Grading preset grid shows beside the tree.
-const WIDE_PANEL: f32 = 640.0;
+const WIDE_PANEL: f32 = 420.0;
 
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _rect: Rect) {
     Stack::new().fill().show(ui, |ui, _| {
