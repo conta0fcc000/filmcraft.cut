@@ -126,8 +126,8 @@ pub fn root_env(selection: &Accepted, system: &SystemState, highlight: &str) -> 
     env.values.set(craft::ui::bars::StatusMessageLook::Caption);
     // Production's Events rows lay straight on the panel, with no well under them.
     env.values.set(craft::ui::list::LogListLook::Plain);
-    // Production's gap between docked panels was plain at rest, its line showing only under the pointer.
-    env.values.set(craft::ui::docking::SplitterRest::Clear);
+    // Keep a subtle resting divider between docked panels; dragging still raises the accent line.
+    env.values.set(craft::ui::docking::SplitterRest::Line);
     env.values.set(NumberPrecision::Stepped);
     // Production wrote a space before its percent and degree signs, as before its other units ("100 %", "0.0 °").
     env.values.set(SignSpacing::Spaced);
