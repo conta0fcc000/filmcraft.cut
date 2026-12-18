@@ -848,11 +848,11 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             Ratio(0.56),
             hsplit(
                 Ratio(0.34),
-                tabs(&[Project, MediaBrowser, Libraries, EssentialGraphics, Effects, Markers, History, Text, Script], 0),
+                tabs(&[Project, MediaBrowser, Libraries, EssentialSound, AudioTrackMixer, AudioClipMixer, Text, Script, TextToSpeech, EssentialGraphics, Effects, Markers, History, LumetriColor, LumetriScopes], 0),
                 hsplit(
                     Ratio(0.52),
                     tabs(&[Program, Source], 0),
-                    tabs(&[Info, Properties, EffectControls, EssentialSound, AudioClipMixer, Metadata, TextToSpeech], 0),
+                    tabs(&[Info, Properties, EffectControls, Metadata], 0),
                 ),
             ),
             hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
@@ -1076,9 +1076,14 @@ mod tests {
 
         assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
         assert!(group_contains(&library, &[PanelKind::EssentialGraphics]), "the graphics template library should sit with the media and effects panels");
+        assert!(group_contains(&library, &[PanelKind::EssentialSound, PanelKind::AudioTrackMixer, PanelKind::AudioClipMixer]), "audio tools should be reachable from the creator content area");
+        assert!(group_contains(&library, &[PanelKind::Text, PanelKind::Script, PanelKind::TextToSpeech]), "text tools should stay with creator content");
+        assert!(group_contains(&library, &[PanelKind::LumetriColor, PanelKind::LumetriScopes]), "color tools should stay with creator content");
         assert!(!group_contains(&inspector, &[PanelKind::EssentialGraphics]), "graphic templates should not take an inspector tab");
         assert!(group_contains(&preview, &[PanelKind::Program]));
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
+        assert!(group_contains(&inspector, &[PanelKind::Metadata]));
+        assert!(!group_contains(&inspector, &[PanelKind::EssentialSound, PanelKind::AudioClipMixer, PanelKind::TextToSpeech, PanelKind::LumetriColor, PanelKind::LumetriScopes]));
         assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
 
         let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline, .. } = *lower else {
