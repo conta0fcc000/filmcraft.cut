@@ -528,10 +528,7 @@ pub fn saved_docking(prefs: &WorkspacePrefs, name: &str) -> Layout {
     saved_workspace(prefs, name).layout().clone()
 }
 
-#[cfg(test)]
-fn saved_workspace_from_set<'a>(set: &'a WorkspaceSet<PanelKind>, name: &str) -> &'a Workspace<PanelKind> {
-    set.find(name).expect("workspace exists")
-}
+
 
 /// Wire differences with the craft-ui v2 workspace used by the previous desktop app.
 mod workspace_compat {
@@ -1248,7 +1245,7 @@ mod tests {
         assert_eq!(*size, SplitSize::FixedFirst(300.0));
         assert_eq!(saved_docking(&prefs, "Broken"), workspace("Broken"));
         let saved = SavedWorkspace { name: "Mine".into(), workspace: serde_json::to_value(Workspace::new(mine.clone())).unwrap(), ..Default::default() };
-        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true };
+        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true, creator_layout_version: CREATOR_LAYOUT_VERSION };
         let text = serde_json::to_string(&prefs).unwrap();
         assert!(!text.contains("\"layout\":{\"Split\""), "{text}");
         let back: WorkspacePrefs = serde_json::from_str(&text).unwrap();
@@ -1268,11 +1265,12 @@ mod tests {
         assert_eq!(legacy.creator_layout_version, 0, "missing layout generation marks an old preferences file");
 
         let set = legacy.into_set(&builtin_set());
-        let editing = saved_workspace_from_set(&set, "Editing");
-        assert_eq!(editing.layout(), &workspace("Editing"), "the old saved override is replaced by the new built-in layout");
-        let custom = saved_workspace_from_set(&set, "My Creator Setup");
-        assert_eq!(custom.layout(), &workspace("Audio"), "other named workspaces survive the migration");
-        assert_eq!(set.current(), "editing", "the current built-in workspace stays selected");
+        let persisted = WorkspacePrefs::from_set(&set);
+        assert_eq!(saved_docking(&persisted, "Editing"), workspace("Editing"), "the old saved override is replaced by the new built-in layout");
+        assert_eq!(saved_docking(&persisted, "My Creator Setup"), workspace("Audio"), "other named workspaces survive the migration");
+        assert_eq!(persisted.current, "Editing", "the current built-in workspace stays selected");
+        assert!(persisted.last.is_none(), "the old transient Editing layout is not restored");
+        assert_eq!(persisted.creator_layout_version, CREATOR_LAYOUT_VERSION);
     }
 
     #[test]
@@ -1287,9 +1285,8 @@ mod tests {
             creator_layout_version: CREATOR_LAYOUT_VERSION,
         };
         let set = prefs.into_set(&builtin_set());
-        assert_eq!(saved_workspace_from_set(&set, "Editing").layout(), &custom_editing);
-
         let saved = WorkspacePrefs::from_set(&set);
+        assert_eq!(saved_docking(&saved, "Editing"), custom_editing);
         assert_eq!(saved.creator_layout_version, CREATOR_LAYOUT_VERSION);
     }
 
