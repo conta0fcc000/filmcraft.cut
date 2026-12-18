@@ -121,20 +121,31 @@ fn creator_category(app: &FilmcraftApp, panel: PanelKind) -> Option<CreatorCateg
 /// Draw the CapCut-inspired category strip above the existing FilmCraft content panel.
 /// The buttons only activate native panels; they do not replace or simulate their features.
 fn creator_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) -> Rect {
-    const BAR_HEIGHT: f32 = 38.0;
+    const BUTTON_WIDTH: f32 = 54.0;
+    const BUTTON_HEIGHT: f32 = 36.0;
+    const ITEM_GAP: f32 = 2.0;
     let Some(active) = creator_category(app, panel) else {
         return rect;
     };
-    let nav_rect = Rect::from_min_size(rect.min, egui::vec2(rect.width(), BAR_HEIGHT.min(rect.height())));
+    // The two-line category buttons fit one row at the usual editing width and wrap cleanly on narrower windows.
+    let columns = ((rect.width() + ITEM_GAP) / (BUTTON_WIDTH + ITEM_GAP)).floor().max(1.0);
+    let rows = (CreatorCategory::ALL.len() as f32 / columns).ceil();
+    let bar_height = rows * BUTTON_HEIGHT + (rows - 1.0) * ITEM_GAP + ITEM_GAP;
+    let nav_rect = Rect::from_min_size(rect.min, egui::vec2(rect.width(), bar_height.min(rect.height())));
     let mut nav = ui.new_child(egui::UiBuilder::new().max_rect(nav_rect).id_salt("creator-category-bar"));
     nav.set_clip_rect(nav_rect.intersect(ui.clip_rect()));
 
     let mut chosen = None;
-    nav.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 4.0;
+    nav.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = egui::vec2(ITEM_GAP, ITEM_GAP);
         for category in CreatorCategory::ALL {
-            let label = format!("{} {}", category.glyph(), category.label());
-            let response = ui.selectable_label(active == category, label);
+            let label = format!("{}\n{}", category.glyph(), category.label());
+            let response = ui
+                .add_sized(
+                    egui::vec2(BUTTON_WIDTH, BUTTON_HEIGHT),
+                    egui::Button::new(egui::RichText::new(label).size(10.0)).selected(active == category),
+                )
+                .on_hover_text(category.label());
             if response.clicked() {
                 chosen = Some(category);
             }
