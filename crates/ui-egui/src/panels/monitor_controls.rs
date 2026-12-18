@@ -1,10 +1,11 @@
 //! The controls bar under a monitor's picture.
 
 use craft::behavior::IconId;
+use craft::theme::Variant;
 use craft::theme::TypeRole;
 use craft::timeline::ui::TimecodeField;
 use craft::ui::bars::{Bar, BarGroup, BarKind};
-use craft::ui::buttons::IconButton;
+use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
 use craft::ui::display::{Divider, Shade, Text};
 use craft::ui::menu::{Menu, MenuItem};
@@ -221,6 +222,15 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
             ZoomPick::Other => {}
         }
     }
+    // Keep the most common monitor action visible instead of hiding Fit inside the zoom picker.
+    if Button::new(tl!("Fit"))
+        .variant(Variant::GHOST)
+        .automation_key(format!("{prefix}.zoom.fitQuick"))
+        .show(ui)
+        .clicked()
+    {
+        dispatch(app, ui.ctx(), which, "magnification.fit");
+    }
     if source_drag {
         super::source_drag::buttons(app, ui);
     }
@@ -238,6 +248,17 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
         dispatch(app, ui.ctx(), which, &format!("playbackRes.{key}"));
     }
     settings(app, ui, which);
+    if which == Which::Program {
+        let fullscreen = IconButton::new(IconId::new("maximize"))
+            .label(tl!("Full Screen Program Monitor"))
+            .automation_key("program.fullScreen")
+            .show(ui);
+        if fullscreen.response.clicked()
+            && let Err(error) = crate::menus::invoke(app, ui.ctx(), "view.fullScreenProgram", json!({}))
+        {
+            app.ui.status = error;
+        }
+    }
 }
 
 fn timecode(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, strip: &StripCtx) -> egui::Vec2 {
