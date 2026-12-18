@@ -840,14 +840,12 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
-        // Editing: media library | preview | inspector above a wide Timeline.
-        // Keep the Program monitor central and the contextual Properties inspector to its right.
-        // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
+        // Editing: a focused media/library column, broad Program preview, contextual inspector,
+        // and a full-width Timeline with the Tools and Audio Meters on its lower rail.
         "Editing" => vsplit(
-            // The upper panels and the Timeline get comparable working height on a typical desktop window.
-            Ratio(0.56),
+            Ratio(0.58),
             hsplit(
-                Ratio(0.34),
+                Ratio(0.29),
                 tabs(
                     &[
                         Project,
@@ -868,9 +866,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                     ],
                     0,
                 ),
-                hsplit(Ratio(0.52), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
+                hsplit(Ratio(0.72), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
             ),
-            hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
+            bottom_editing(),
         ),
         "Color" => hsplit(
             Ratio(0.79),
