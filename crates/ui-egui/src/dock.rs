@@ -840,6 +840,23 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
+        // Editing: media library | preview | inspector above a wide Timeline.
+        // Keep the Program monitor central and the contextual Info/Properties inspector to its right.
+        // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
+        "Editing" => vsplit(
+            // The upper panels and the Timeline get comparable working height on a typical desktop window.
+            Ratio(0.56),
+            hsplit(
+                Ratio(0.34),
+                tabs(&[Project, MediaBrowser, Libraries, EssentialGraphics, Effects, Markers, History, Text, Script], 0),
+                hsplit(
+                    Ratio(0.52),
+                    tabs(&[Program, Source], 0),
+                    tabs(&[Info, Properties, EffectControls, EssentialSound, AudioClipMixer, Metadata, TextToSpeech], 0),
+                ),
+            ),
+            hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
+        ),
         "Color" => hsplit(
             Ratio(0.79),
             vsplit(
@@ -907,7 +924,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             hsplit(Ratio(0.26), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
         ),
-        // Editing (default), Learning, Review — Premiere 26 factory layout:
+        // Learning and Review retain the original multi-panel editing arrangement:
         // top: Source group | Program | Properties; bottom: Project group | Tools | Timeline | Meters.
         _ => vsplit(
             Ratio(0.54),
@@ -1027,6 +1044,51 @@ mod tests {
         }
     }
 
+    #[test]
+    fn editing_places_library_preview_and_inspector_above_full_width_timeline() {
+        fn group_shows(node: &Node<PanelKind>, panel: PanelKind) -> bool {
+            match node {
+                Node::Tabs { panels, active, .. } => panels.get(*active) == Some(&panel),
+                Node::Split { first, second, .. } => group_shows(first, panel) || group_shows(second, panel),
+                _ => false,
+            }
+        }
+
+        fn group_contains(node: &Node<PanelKind>, panels: &[PanelKind]) -> bool {
+            match node {
+                Node::Tabs { panels: group, .. } => panels.iter().all(|panel| group.contains(panel)),
+                Node::Split { first, second, .. } => group_contains(first, panels) || group_contains(second, panels),
+                _ => false,
+            }
+        }
+
+        let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower, .. }) = workspace("Editing").root else {
+            panic!("Editing should place the upper workspace above the timeline");
+        };
+        assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
+
+        let Node::Split { axis: Axis::X, first: library, second: preview_inspector, .. } = *upper else {
+            panic!("the upper workspace should have three columns");
+        };
+        let Node::Split { axis: Axis::X, first: preview, second: inspector, .. } = *preview_inspector else {
+            panic!("the upper workspace should have a preview and an inspector");
+        };
+
+        assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
+        assert!(group_contains(&library, &[PanelKind::EssentialGraphics]), "the graphics template library should sit with the media and effects panels");
+        assert!(!group_contains(&inspector, &[PanelKind::EssentialGraphics]), "graphic templates should not take an inspector tab");
+        assert!(group_contains(&preview, &[PanelKind::Program]));
+        assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
+        assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
+
+        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline, .. } = *lower else {
+            panic!("the bottom workspace should give almost all its width to the Timeline");
+        };
+        assert_eq!(width, TOOLS_WIDTH);
+        assert!(group_contains(&tools, &[PanelKind::Tools]));
+        assert!(group_contains(&timeline, &[PanelKind::Timeline]));
+    }
+
     /// The fixed sizes of a tree's splits, depth first.
     fn fixed_splits(node: &Node<PanelKind>) -> Vec<SplitSize> {
         match node {
@@ -1040,14 +1102,18 @@ mod tests {
         }
     }
 
-    /// In every built-in workspace Tools and the Audio Meters keep their widths as the window
-    /// resizes; every other group resizes with it.
+    /// The built-in workspaces keep their utility rails at fixed widths; other groups resize.
     #[test]
-    fn workspaces_fix_only_tools_and_meters() {
+    fn workspaces_fix_only_their_utility_rails() {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
-            assert_eq!(fixed, vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)], "{w}");
+            let expected = if w == "Editing" {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH)]
+            } else {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
+            };
+            assert_eq!(fixed, expected, "{w}");
         }
     }
 
