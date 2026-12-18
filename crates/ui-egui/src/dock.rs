@@ -846,11 +846,11 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             Ratio(0.56),
             hsplit(
                 Ratio(0.34),
-                tabs(&[Project, MediaBrowser, Libraries, Effects, Markers, History, Text, Script], 0),
+                tabs(&[Project, MediaBrowser, Libraries, EssentialGraphics, Effects, Markers, History, Text, Script], 0),
                 hsplit(
                     Ratio(0.52),
                     tabs(&[Program, Source], 0),
-                    tabs(&[Info, Properties, EffectControls, EssentialGraphics, EssentialSound, AudioClipMixer, Metadata, TextToSpeech], 0),
+                    tabs(&[Info, Properties, EffectControls, EssentialSound, AudioClipMixer, Metadata, TextToSpeech], 0),
                 ),
             ),
             hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
@@ -1082,6 +1082,7 @@ mod tests {
         };
 
         assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
+        assert!(group_contains(&library, &[PanelKind::EssentialGraphics]), "the graphics template library should sit with the media and effects panels");
         assert!(group_contains(&preview, &[PanelKind::Program]));
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
         assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
