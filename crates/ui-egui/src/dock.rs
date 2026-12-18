@@ -841,7 +841,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             bottom_editing(),
         ),
         // Editing: media library | preview | inspector above a wide Timeline.
-        // Keep the Program monitor central and the contextual Info/Properties inspector to its right.
+        // Keep the Program monitor central and the contextual Properties inspector to its right.
         // The Tools rail stays narrow; Audio Meters remain available in the Audio workspace.
         "Editing" => vsplit(
             // The upper panels and the Timeline get comparable working height on a typical desktop window.
@@ -852,7 +852,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(
                     Ratio(0.52),
                     tabs(&[Program, Source], 0),
-                    tabs(&[Info, Properties, EffectControls, Metadata], 0),
+                    tabs(&[Properties, EffectControls, Info, Metadata], 0),
                 ),
             ),
             hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline], 0)),
@@ -1084,7 +1084,8 @@ mod tests {
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
         assert!(group_contains(&inspector, &[PanelKind::Metadata]));
         assert!(!group_contains(&inspector, &[PanelKind::EssentialSound, PanelKind::AudioClipMixer, PanelKind::TextToSpeech, PanelKind::LumetriColor, PanelKind::LumetriScopes]));
-        assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
+        assert!(group_shows(&inspector, PanelKind::Properties), "the contextual Properties inspector should be the initial tab");
+        assert!(group_contains(&inspector, &[PanelKind::Info]), "the standalone Info panel remains available");
 
         let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline, .. } = *lower else {
             panic!("the bottom workspace should give almost all its width to the Timeline");
