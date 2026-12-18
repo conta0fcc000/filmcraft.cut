@@ -84,17 +84,7 @@ impl CreatorCategory {
         }
     }
 
-    const ALL: [Self; 9] = [
-        Self::Media,
-        Self::Audio,
-        Self::Text,
-        Self::Graphics,
-        Self::Effects,
-        Self::Transitions,
-        Self::Captions,
-        Self::Color,
-        Self::More,
-    ];
+    const ALL: [Self; 9] = [Self::Media, Self::Audio, Self::Text, Self::Graphics, Self::Effects, Self::Transitions, Self::Captions, Self::Color, Self::More];
 }
 
 /// The active category follows the real panel shown in the left content group.
@@ -141,10 +131,7 @@ fn creator_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelK
         for category in CreatorCategory::ALL {
             let label = format!("{}\n{}", category.glyph(), category.label());
             let response = ui
-                .add_sized(
-                    egui::vec2(BUTTON_WIDTH, BUTTON_HEIGHT),
-                    egui::Button::new(egui::RichText::new(label).size(10.0)).selected(active == category),
-                )
+                .add_sized(egui::vec2(BUTTON_WIDTH, BUTTON_HEIGHT), egui::Button::new(egui::RichText::new(label).size(10.0)).selected(active == category))
                 .on_hover_text(category.label());
             if response.clicked() {
                 chosen = Some(category);
