@@ -1056,21 +1056,12 @@ mod tests {
         fn group_contains(node: &Node<PanelKind>, panels: &[PanelKind]) -> bool {
             match node {
                 Node::Tabs { panels: group, .. } => panels.iter().all(|panel| group.contains(panel)),
-                Node::Split { first, second, .. } => {
-                    group_contains(first, panels) || group_contains(second, panels)
-                }
+                Node::Split { first, second, .. } => group_contains(first, panels) || group_contains(second, panels),
                 _ => false,
             }
         }
 
-        let Some(Node::Split {
-            axis: Axis::Y,
-            size: SplitSize::Ratio(upper_height),
-            first: upper,
-            second: lower,
-            ..
-        }) = workspace("Editing").root
-        else {
+        let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower, .. }) = workspace("Editing").root else {
             panic!("Editing should place the upper workspace above the timeline");
         };
         assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
@@ -1089,14 +1080,7 @@ mod tests {
         assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
         assert!(group_shows(&inspector, PanelKind::Info), "the contextual Info panel should be the initial inspector tab");
 
-        let Node::Split {
-            axis: Axis::X,
-            size: SplitSize::FixedFirst(width),
-            first: tools,
-            second: timeline,
-            ..
-        } = *lower
-        else {
+        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline, .. } = *lower else {
             panic!("the bottom workspace should give almost all its width to the Timeline");
         };
         assert_eq!(width, TOOLS_WIDTH);
