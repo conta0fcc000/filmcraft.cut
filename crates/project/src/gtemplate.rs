@@ -745,7 +745,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut badge, "stroke_width", ParamValue::Float(18.0));
         set(&mut badge, "shadow", ParamValue::Bool(true));
         set(&mut badge, "shadow_distance", ParamValue::Float(14.0));
-        set(&mut badge, "shadow_blur", ParamValue::Float(28.0));
+        set(&mut badge, "shadow_size", ParamValue::Float(28.0));
         let mut label = text(2, "Label", label_text, (960.0, 550.0), 142.0, "Bold");
         set(&mut label, "align", ParamValue::Choice(1));
         set(&mut label, "fill_color", rgb(0xffffff));
