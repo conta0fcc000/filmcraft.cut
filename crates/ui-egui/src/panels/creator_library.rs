@@ -1,7 +1,7 @@
 //! CapCut-inspired category navigation embedded in the left creator-library panel group.
 //! Each category still selects FilmCraft's existing native panel; no editing engine is duplicated.
 
-use craft::ui::buttons::ToggleButton;
+use craft::ui::buttons::{Button, ToggleButton};
 use craft::ui::contract::{Bind, Props as _, Show as _};
 
 use crate::FilmcraftApp;
@@ -275,29 +275,31 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
     let width = (rect.width() - 12.0).max(64.0);
     rail.vertical(|ui| {
         ui.add_space(8.0);
-        let import = ui
-            .add_sized(vec2(width, 34.0), egui::Button::new(tl!("Import").to_string()).fill(ui.visuals().selection.bg_fill))
-            .on_hover_text(tl!("Import media").to_string());
-        if import.clicked()
-            && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({}))
-        {
+        let import = Button::new(tl!("Import").to_string()).automation_key("creator.import").show(&mut rail);
+        if import.clicks > 0 && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({})) {
             app.ui.status = error;
         }
 
-        ui.add_space(8.0);
-        ui.label(egui::RichText::new(tl!("Project").to_string()).small().weak());
-        ui.add_space(3.0);
+        rail.add_space(8.0);
+        rail.label(egui::RichText::new(tl!("Project").to_string()).small().weak());
+        rail.add_space(3.0);
 
         let destinations = [
-            (tl!("Media").to_string(), PanelKind::Project),
-            (tl!("Media Browser").to_string(), PanelKind::MediaBrowser),
-            (tl!("Libraries").to_string(), PanelKind::Libraries),
-            (tl!("Markers").to_string(), PanelKind::Markers),
-            (tl!("History").to_string(), PanelKind::History),
+            ("media", tl!("Media").to_string(), PanelKind::Project),
+            ("mediaBrowser", tl!("Media Browser").to_string(), PanelKind::MediaBrowser),
+            ("libraries", tl!("Libraries").to_string(), PanelKind::Libraries),
+            ("markers", tl!("Markers").to_string(), PanelKind::Markers),
+            ("history", tl!("History").to_string(), PanelKind::History),
         ];
-        for (label, destination) in destinations {
+        for (key, label, destination) in destinations {
             let selected = panel == destination;
-            if ui.add_sized(vec2(width, 32.0), egui::Button::new(label).selected(selected)).clicked() {
+            if ToggleButton::new(label, Bind::given(selected))
+                .automation_key(format!("creator.media.{key}"))
+                .show(&mut rail)
+                .edit
+                .response
+                .clicked()
+            {
                 if destination == PanelKind::MediaBrowser {
                     set_media_file_types(app, &ctx, "all");
                 }
@@ -321,12 +323,18 @@ fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
         ui.add_space(8.0);
         ui.label(egui::RichText::new(tl!("Audio").to_string()).small().weak());
         ui.add_space(3.0);
-        for (label, destination, tooltip) in [
-            (tl!("Audio Files").to_string(), PanelKind::MediaBrowser, tl!("Browse local audio files").to_string()),
-            (tl!("Sound Tools").to_string(), PanelKind::EssentialSound, tl!("Essential Sound presets and clip controls").to_string()),
+        for (key, label, destination) in [
+            ("audioFiles", tl!("Audio Files").to_string(), PanelKind::MediaBrowser),
+            ("soundTools", tl!("Sound Tools").to_string(), PanelKind::EssentialSound),
         ] {
             let selected = panel == destination;
-            if ui.add_sized(vec2(width, 34.0), egui::Button::new(label).selected(selected)).on_hover_text(tooltip).clicked() {
+            if ToggleButton::new(label, Bind::given(selected))
+                .automation_key(format!("creator.audio.{key}"))
+                .show(&mut rail)
+                .edit
+                .response
+                .clicked()
+            {
                 if destination == PanelKind::MediaBrowser {
                     set_media_file_types(app, &ctx, "audio");
                 } else {
