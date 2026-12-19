@@ -99,6 +99,22 @@ fn every_panel_opens_from_the_window_menu() {
     }
 }
 
+/// The creator categories replace the library's truncated tabs in the Editing workspace,
+/// while the monitor and inspector retain selectable native-panel destinations.
+#[test]
+fn creator_category_navigation_lives_in_the_dock_header() {
+    let mut d = Driver::demo();
+    assert!(d.has("creator.category.media"));
+    assert!(d.has("creator.category.audio"));
+    assert!(d.has("panel.tab.Source"));
+    assert!(d.has("panel.tab.EffectControls"));
+    assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
+
+    d.click("creator.category.audio");
+    assert_eq!(d.app().session.prefs.media_browser.file_types, "audio");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::MediaBrowser);
+}
+
 /// #284 point 3: the panel menu's Maximize Frame keeps the layout (Restore Frame brings it back),
 /// and closing every panel still leaves a dock that Window ▸ can reopen panels into.
 #[test]
