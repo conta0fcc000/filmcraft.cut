@@ -11,7 +11,8 @@ use std::sync::Arc;
 use craft::behavior::DockSide;
 use craft::behavior::dock::{Action, Layout, Node, Permissions};
 use craft::host::target::WindowKind;
-use craft::ui::contract::{Bind, BodyCx, Tracked};
+use craft::ui::buttons::ToggleButton;
+use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _, Tracked};
 use craft::ui::docking::{
     DividerKind, DockCommands, DockConfig, DockEvent, DockPanels, DockScene, DockSizes, DockTo, DragUnit, FloatSpace, HeaderPlace, PanelSpec, PanelSpecs,
     SourceKind, actions, move_actions,
@@ -370,7 +371,8 @@ impl FilmcraftApp {
             .close_others_item(true)
             .float_on_empty_drop(false)
             .title_bar_docks(false)
-            .wheel_selects_tabs(true);
+            .wheel_selects_tabs(true)
+            .titled_headers(self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing");
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("filmcraft-dock-area"));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let focus = self.dock_focus_pass;
@@ -593,15 +595,48 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         ui.allocate_rect(rect, Sense::hover());
     }
 
-    /// The Timeline's sequence tabs, while it shows any, after the group's own tabs.
-    fn group_header(&mut self, panels: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
-        if panels.get(active) != Some(&PanelKind::Timeline) || self.open.is_empty() {
-            return;
+    /// Creator categories and the smaller panel groups share a titled dock header. The
+    /// framework still owns each group, its menu and its drag handle; these buttons activate
+    /// the original FilmCraft panels in place of the native tab strip.
+    fn group_header(&mut self, members: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
+        let Some(shown) = members.get(active).copied() else { return };
+
+        let creator_panel = members.iter().copied().find(|panel| panels::creator_library::is_library_panel(self.app, *panel));
+        if let Some(creator_panel) = creator_panel {
+            let header_panel = if panels::creator_library::is_library_panel(self.app, shown) { shown } else { creator_panel };
+            panels::creator_library::show_header(self.app, ui, header_panel);
+            let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
+            for panel in other_panels {
+                self.show_panel_selector(ui, panel, panel == shown);
+            }
+        } else {
+            let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| *panel != shown).collect();
+            for panel in other_panels {
+                self.show_panel_selector(ui, panel, false);
+            }
         }
-        let events = crate::sequence_tabs::show(ui, self.app, &self.open, self.active);
-        // A sizing pass only measures the header: the events are the shown pass's.
-        if !ui.is_sizing_pass() {
-            self.seq_events.extend(events);
+
+        if shown == PanelKind::Timeline && !self.open.is_empty() {
+            let events = crate::sequence_tabs::show(ui, self.app, &self.open, self.active);
+            // A sizing pass only measures the header: the events are the shown pass's.
+            if !ui.is_sizing_pass() {
+                self.seq_events.extend(events);
+            }
+        }
+    }
+
+    /// A compact native-panel selector used in place of the framework tab strip while the
+    /// Creator Editing workspace uses titled headers.
+    fn show_panel_selector(&mut self, ui: &mut egui::Ui, panel: PanelKind, active: bool) {
+        let label = crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string();
+        if ToggleButton::new(label, Bind::given(active))
+            .automation_key(format!("panel.tab.{}", panel.id()))
+            .show(ui)
+            .edit
+            .response
+            .clicked()
+        {
+            self.app.show_panel(panel);
         }
     }
 

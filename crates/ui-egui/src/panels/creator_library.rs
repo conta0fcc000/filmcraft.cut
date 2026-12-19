@@ -1,14 +1,14 @@
 //! CapCut-inspired category navigation embedded in the left creator-library panel group.
 //! Each category still selects FilmCraft's existing native panel; no editing engine is duplicated.
 
+use craft::ui::buttons::ToggleButton;
+use craft::ui::contract::{Bind, Props as _, Show as _};
+
 use crate::FilmcraftApp;
 use crate::dock::PanelKind;
 use crate::state::{CreatorCategory, Mode};
 
 use egui::{Rect, UiBuilder, pos2, vec2};
-
-const NAV_HEIGHT: f32 = 50.0;
-const BUTTON_HEIGHT: f32 = 46.0;
 
 impl CreatorCategory {
     fn label(self) -> String {
@@ -38,6 +38,21 @@ impl CreatorCategory {
             Self::Filters => "◐",
             Self::Adjustments => "◑",
             Self::Templates => "▤",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Media => "media",
+            Self::Audio => "audio",
+            Self::Text => "text",
+            Self::Stickers => "stickers",
+            Self::Effects => "effects",
+            Self::Transitions => "transitions",
+            Self::Captions => "captions",
+            Self::Filters => "filters",
+            Self::Adjustments => "adjustments",
+            Self::Templates => "templates",
         }
     }
 
@@ -184,43 +199,51 @@ fn choose_category(app: &mut FilmcraftApp, ctx: &egui::Context, category: Creato
     app.show_panel(category.panel());
 }
 
-/// Draw the CapCut-like top category strip and the functional project navigation beside the
-/// selected native library panel. Only real FilmCraft destinations are offered in the side rail.
-pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
+/// Draws the creator-category buttons in the native dock group's header. The dock keeps
+/// ownership of the group, menu, drag handle and panel arrangement.
+pub(crate) fn show_header(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind) {
     if let Some(category) = category_for_panel(app, panel) {
         app.ui.creator_category = category;
     }
 
-    let nav_height = NAV_HEIGHT.min(rect.height());
-    let nav_rect = Rect::from_min_size(rect.min, vec2(rect.width(), nav_height));
-    let body_rect = Rect::from_min_max(pos2(rect.left(), nav_rect.bottom()), rect.max);
-
-    let mut nav = ui.new_child(UiBuilder::new().max_rect(nav_rect).id_salt("creator-library-category-strip"));
-    nav.set_clip_rect(nav_rect.intersect(ui.clip_rect()));
-    nav.spacing_mut().item_spacing = vec2(2.0, 0.0);
-
     let active = app.ui.creator_category;
     let mut chosen = None;
-    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(NAV_HEIGHT).show(&mut nav, |ui| {
-        ui.horizontal(|ui| {
-            for category in CreatorCategory::ALL {
-                let title = format!("{}\n{}", category.glyph(), category.label());
-                let button_width = (category.label().chars().count() as f32 * 5.4 + 14.0).clamp(46.0, 72.0);
-                let button = egui::Button::new(egui::RichText::new(title).size(9.5)).selected(active == category);
-                if ui.add_sized(vec2(button_width, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
-                    chosen = Some(category);
+    egui::ScrollArea::horizontal()
+        .id_salt("creator-library-category-scroll")
+        .auto_shrink([false, false])
+        .max_height(32.0)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 1.0;
+                for category in CreatorCategory::ALL {
+                    let label = format!("{} {}", category.glyph(), category.label());
+                    if ToggleButton::new(label, Bind::given(active == category))
+                        .automation_key(format!("creator.category.{}", category.key()))
+                        .show(ui)
+                        .edit
+                        .response
+                        .clicked()
+                    {
+                        chosen = Some(category);
+                    }
                 }
-            }
+            });
         });
-    });
-
-    nav.painter().line_segment([nav_rect.left_bottom(), nav_rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
     if let Some(category) = chosen {
         let ctx = ui.ctx().clone();
         choose_category(app, &ctx, category);
     }
+}
 
+/// Draw the functional body of the selected native creator panel. Category navigation lives in
+/// the dock header above it, so it does not consume a second row of vertical space.
+pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
+    if let Some(category) = category_for_panel(app, panel) {
+        app.ui.creator_category = category;
+    }
+
+    let body_rect = rect;
     let content_rect = match app.ui.creator_category {
         CreatorCategory::Media => {
             let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);

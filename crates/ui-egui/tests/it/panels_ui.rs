@@ -93,7 +93,7 @@ fn every_panel_opens_from_the_window_menu() {
     ] {
         d.ok("ui.menu.invoke", json!({"id": format!("window.panel.{panel}")}));
         d.frames(3);
-        assert!(d.has(&format!("panel.tab.{panel}")), "{panel} has no tab");
+        assert!(d.has(&format!("panel.{panel}")), "{panel} has no dock group header");
         assert!(!d.ids(key).is_empty(), "{panel}: no {key} widgets");
         assert_eq!(d.ok("ui.inspect", json!({}))["ui"]["focused"], json!(panel));
     }
