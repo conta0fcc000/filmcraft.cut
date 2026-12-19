@@ -552,6 +552,51 @@ fn info_follows_the_timeline_item_and_keeps_sequence_information() {
 }
 
 #[test]
+fn source_and_program_keep_independent_magnification_when_focus_changes() {
+    let mut d = Driver::demo();
+    d.frames(3);
+
+    assert!(d.has("panel.tab.Source"));
+    assert!(d.has("panel.tab.Program"));
+
+    d.click("panel.tab.Source");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::Source);
+    d.ok("ui.menu.invoke", json!({"id": "view.magnification.200"}));
+    assert_eq!(d.app().ui.source.zoom, Some(2.0));
+    assert_eq!(d.app().ui.program.zoom, None);
+
+    d.click("panel.tab.Program");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::Program);
+    d.ok("ui.menu.invoke", json!({"id": "view.magnification.100"}));
+    assert_eq!(d.app().ui.program.zoom, Some(1.0));
+    assert_eq!(d.app().ui.source.zoom, Some(2.0));
+
+    d.click("panel.tab.Source");
+    assert_eq!(d.app().ui.source.zoom, Some(2.0));
+    assert_eq!(d.app().ui.program.zoom, Some(1.0));
+}
+
+#[test]
+fn properties_inspector_switches_between_sequence_and_clip_context() {
+    let mut d = Driver::demo();
+    let clip = d.app().session.active_sequence().unwrap().video_tracks[0].items[0].id;
+    d.frames(4);
+
+    assert!(d.has("info.sequence"), "the empty Properties inspector shows active-sequence details");
+    assert!(!d.has("properties.section.Transform"));
+
+    d.click(&format!("timeline.clip.{}", clip.0));
+    d.frames(3);
+    assert!(d.has("properties.section.Transform"), "selecting a clip opens its actual Properties");
+    assert!(!d.has("info.sequence"), "the sequence fallback is replaced, not left stale");
+
+    d.ok("ui.key", json!({"key": "Cmd+Shift+A"}));
+    d.frames(3);
+    assert!(!d.has("properties.section.Transform"), "clearing selection removes stale clip properties");
+    assert!(d.has("info.sequence"), "the Properties inspector returns to sequence details");
+}
+
+#[test]
 fn program_monitor_controls_keep_fit_ratio_and_fullscreen_without_duplicate_options() {
     let mut d = Driver::demo();
     d.frames(4);
