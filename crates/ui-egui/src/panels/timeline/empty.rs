@@ -2,7 +2,7 @@
 //! drop target and accepts project items and files from the operating system.
 
 use craft::ui::runtime::drag::{DropZone, OsFiles, zone_target};
-use egui::{Rect, Ui, UiBuilder, pos2, vec2};
+use egui::{Rect, Ui, UiBuilder, pos2};
 
 use super::drops::{self, EmptyDrop};
 use crate::FilmcraftApp;

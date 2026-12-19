@@ -127,7 +127,7 @@ impl FilmcraftApp {
         // a bin panel opens as a window of its own
         let refloat = refloat.or_else(|| (matches!(p, PanelKind::Bin(_)) && !open).then_some(dock::BIN_WINDOW));
         if p == PanelKind::Timeline {
-            self.ui.dock.restore_timeline();
+            self.ui.dock.restore_timeline(self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing");
         }
         if !self.ui.dock.contains(&p) {
             let near = match p {

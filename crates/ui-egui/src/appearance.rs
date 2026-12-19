@@ -24,7 +24,7 @@ use craft::ui::patterns::form_dialogs::FormLook;
 use craft::ui::patterns::form_dialogs::{GuideOrientationChoice, OrientationControl, OrientationOrder};
 use craft::ui::patterns::panels::InspectorEmptyLook;
 use craft::ui::rails::FlyoutReleaseAway;
-use craft::ui::runtime::env::{RootEnv, SignSpacing, SystemState};
+use craft::ui::runtime::env::{RootEnv, SignSpacing, SystemState, system_appearance};
 use craft::ui::runtime::focus::DialogFocus;
 use craft::ui::sections::{DialogButtonLook, DialogFooterLook, SectionHeaderLook};
 use craft::ui::style::{HandleHover, InlineHover, ModalBackdrop};
@@ -613,7 +613,7 @@ mod tests {
     fn editing_workspace_gets_room_for_stacked_creator_navigation_only() {
         let ctx = egui::Context::default();
         let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
-        let system = SystemState::default();
+        let system = system_appearance(&ctx);
 
         app.ui.mode = crate::state::Mode::Edit;
         app.ui.workspace = "Editing".into();
