@@ -19,6 +19,52 @@ fn clip_names(tracks: &[filmcraft_project::Track], at: filmcraft_time::Tick) -> 
     tracks.iter().map(|track| track.item_at(at).map_or("", |clip| clip.name.as_str())).collect()
 }
 
+/// Project-level details shown when the Properties inspector has no selected item or active sequence.
+/// Values come from the current Session/Project model; absent paths are never guessed.
+fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
+    let project = &app.session.project;
+    let ingest = &project.settings.ingest;
+
+    Text::new(project.name.clone()).elide(Elide::End).automation_key("info.project.name").show(ui);
+    line(
+        ui,
+        tl!("Location"),
+        app.session.path.clone().unwrap_or_else(|| tl!("Not saved yet").into()),
+    );
+    let status = if app.session.path.is_none() {
+        tl!("Not saved")
+    } else if app.session.revision == app.session.saved_revision {
+        tl!("Saved")
+    } else {
+        tl!("Unsaved changes")
+    };
+    line(ui, tl!("Status"), status.into());
+    line(ui, tl!("Renderer"), project.settings.renderer.clone());
+
+    let media_handling = if !ingest.enabled {
+        tl!("Original media (ingest disabled)")
+    } else {
+        match ingest.action {
+            filmcraft_project::IngestAction::Copy => tl!("Copy media"),
+            filmcraft_project::IngestAction::Transcode => tl!("Transcode media"),
+            filmcraft_project::IngestAction::CreateProxies => tl!("Create proxies"),
+            filmcraft_project::IngestAction::CopyAndCreateProxies => tl!("Copy media and create proxies"),
+        }
+    };
+    line(ui, tl!("Media import"), media_handling.into());
+
+    if ingest.enabled {
+        let destination = ingest
+            .destination
+            .clone()
+            .unwrap_or_else(|| tl!("Default media-relative destination").into());
+        line(ui, tl!("Destination"), destination);
+        if !ingest.preset.is_empty() {
+            line(ui, tl!("Ingest preset"), ingest.preset.clone());
+        }
+    }
+}
+
 /// Shows the selected item's metadata, sequence and UI statistics.
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let target = super::metadata::target(app);
@@ -39,9 +85,12 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 overrides.values.set(CaptionInk::Faint);
             },
             |ui| {
-                FieldGroup::new(tl!("Info")).gap(Gap::Row).show(ui, |ui, _| {
-                    if item.is_none() && sequence.is_none() {
-                        Text::new(tl!("Select a media item or open a sequence to see its details")).show(ui);
+                let project_only = item.is_none() && sequence.is_none();
+                let heading = if project_only { tl!("Details") } else { tl!("Info") };
+                FieldGroup::new(heading).gap(Gap::Row).show(ui, |ui, _| {
+                    if project_only {
+                        project_details(app, ui);
+                        Text::new(tl!("No sequence is open")).shade(craft::ui::display::Shade::Faint).show(ui);
                     }
                     // These optional captions share the track rows' label column. Its width
                     // can change even when the playhead and all track names stay put.
