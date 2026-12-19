@@ -608,12 +608,12 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
                 panels::creator_library::show_header(self.app, ui, header_panel);
                 let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
                 for panel in other_panels {
-                    self.show_panel_selector(ui, panel, panel == shown);
+                    show_panel_selector(self.app, ui, panel, panel == shown);
                 }
             } else {
                 let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| *panel != shown).collect();
                 for panel in other_panels {
-                    self.show_panel_selector(ui, panel, false);
+                    show_panel_selector(self.app, ui, panel, false);
                 }
             }
         }
@@ -624,21 +624,6 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
             if !ui.is_sizing_pass() {
                 self.seq_events.extend(events);
             }
-        }
-    }
-
-    /// A compact native-panel selector used in place of the framework tab strip while the
-    /// Creator Editing workspace uses titled headers.
-    fn show_panel_selector(&mut self, ui: &mut egui::Ui, panel: PanelKind, active: bool) {
-        let label = crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string();
-        if ToggleButton::new(label, Bind::given(active))
-            .automation_key(format!("panel.tab.{}", panel.id()))
-            .show(ui)
-            .edit
-            .response
-            .clicked()
-        {
-            self.app.show_panel(panel);
         }
     }
 
@@ -706,6 +691,20 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         !(*panel == PanelKind::Timeline
             && self.app.session.state.active_sequence.is_some()
             && matches!(command, DockCommands::ClosePanel | DockCommands::CloseOthers))
+    }
+}
+
+/// Draw a compact native-panel selector in a titled dock header.
+fn show_panel_selector(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, active: bool) {
+    let label = crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string();
+    if ToggleButton::new(label, Bind::given(active))
+        .automation_key(format!("panel.tab.{}", panel.id()))
+        .show(ui)
+        .edit
+        .response
+        .clicked()
+    {
+        app.show_panel(panel);
     }
 }
 
