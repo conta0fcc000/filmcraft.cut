@@ -33,7 +33,7 @@ fn aspect_ratio(width: u32, height: u32) -> String {
 
 /// Project-level details shown when the Properties inspector has no selected item or active sequence.
 /// Values come from the current Session/Project model; absent paths are never guessed.
-fn project_details(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) -> bool {
     let project = &app.session.project;
     let ingest = &project.settings.ingest;
 
@@ -91,12 +91,7 @@ fn project_details(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let modify = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
         Button::new(tl!("Modify")).automation_key("info.project.modify").show(ui).clicked()
     }).inner;
-    if modify {
-        let ctx = ui.ctx().clone();
-        if let Err(error) = crate::panels::project_settings::open(app, &ctx, "file.projectSettings.general") {
-            app.ui.status = error;
-        }
-    }
+    modify
 }
 
 /// Shows the selected item's metadata, sequence and UI statistics.
@@ -108,6 +103,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let media = target.and_then(|id| app.session.project.resolve_media(id)).map(|(_, media, _)| media);
     let rate = target.map(|id| app.session.project.item_rate(id)).unwrap_or_default();
     let sequence = app.session.active_sequence();
+    let mut open_project_settings = false;
     Stack::new().fill().pad(Pad::Regular).scroll(Scroll::vertical()).show(ui, |ui, _| {
         // One group holds every block, so their captions share one column, and the values stand in a column of their
         // own apart from the names, as a property list's. Production's captions stood back from the values in a quieter
@@ -123,7 +119,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 let heading = if project_only { tl!("Details") } else { tl!("Info") };
                 FieldGroup::new(heading).gap(Gap::Row).show(ui, |ui, _| {
                     if project_only {
-                        project_details(app, ui);
+                        open_project_settings |= project_details(app, ui);
                         Text::new(tl!("No sequence is open")).shade(craft::ui::display::Shade::Faint).show(ui);
                     }
                     // These optional captions share the track rows' label column. Its width
@@ -204,4 +200,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             },
         );
     });
+    if open_project_settings {
+        let ctx = ui.ctx().clone();
+        if let Err(error) = crate::panels::project_settings::open(app, &ctx, "file.projectSettings.general") {
+            app.ui.status = error;
+        }
+    }
 }
