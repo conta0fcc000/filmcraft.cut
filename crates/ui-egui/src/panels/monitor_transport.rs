@@ -227,7 +227,7 @@ mod tests {
         assert!(program.hidden.contains(&B::StepBack));
         assert!(program.hidden.contains(&B::Lift));
         assert!(program.hidden.contains(&B::Extract));
-        assert!(program.hidden.contains(&B::custom("media.toggleProxies", IconId::new("proxy"), tl!("Toggle Proxies"))));
+        assert!(program.hidden.contains(&B::custom_toggle("media.toggleProxies", IconId::new("proxy"), tl!("Toggle Proxies"))));
         assert!(!program.hidden.contains(&B::PlayStop));
         assert!(!program.hidden.contains(&B::ExportFrame));
 
