@@ -568,6 +568,7 @@ fn empty_project_properties_show_the_real_project_details() {
     assert_eq!(row_value(&mut d, "Capture Format"), "DV");
     assert_eq!(row_value(&mut d, "Title Safe Area"), "20% horizontal · 20% vertical");
     assert_eq!(row_value(&mut d, "Action Safe Area"), "10% horizontal · 10% vertical");
+    assert!(d.has("info.project.modify"), "Project Details opens the existing Project Settings dialog");
     for label in ["Captured and Generated", "Video Previews", "Audio Previews", "Project Auto Save"] {
         assert!(!row_value(&mut d, label).is_empty(), "Project Details should resolve {label}");
     }

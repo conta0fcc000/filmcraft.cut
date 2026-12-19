@@ -1,5 +1,6 @@
 //! Information about the selected item and active sequence.
 
+use craft::ui::buttons::Button;
 use craft::ui::contract::{CaptionInk, Gap, LabelGap, MemoView, Pad, Props as _, Scroll, Show as _, ShowContainer as _};
 use craft::ui::display::{Divider, Elide, Text};
 use craft::ui::form::{Field, FieldGroup};
@@ -32,7 +33,7 @@ fn aspect_ratio(width: u32, height: u32) -> String {
 
 /// Project-level details shown when the Properties inspector has no selected item or active sequence.
 /// Values come from the current Session/Project model; absent paths are never guessed.
-fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
+fn project_details(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let project = &app.session.project;
     let ingest = &project.settings.ingest;
 
@@ -84,6 +85,16 @@ fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
         line(ui, tl!("Destination"), destination);
         if !ingest.preset.is_empty() {
             line(ui, tl!("Ingest preset"), ingest.preset.clone());
+        }
+    }
+
+    let modify = ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+        Button::new(tl!("Modify")).automation_key("info.project.modify").show(ui).clicked()
+    }).inner;
+    if modify {
+        let ctx = ui.ctx().clone();
+        if let Err(error) = crate::panels::project_settings::open(app, &ctx, "file.projectSettings.general") {
+            app.ui.status = error;
         }
     }
 }
