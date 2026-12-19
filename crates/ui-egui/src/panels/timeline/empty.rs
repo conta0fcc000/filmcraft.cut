@@ -11,9 +11,11 @@ use crate::drag::DragPayload;
 /// Shows a CapCut-style empty drop lane and registers the original project-item and OS-file drop zones.
 pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut Ui) {
     let room = ui.available_rect_before_wrap();
+    let lane_left = (room.left() + 48.0).min(room.right());
+    let lane_right = (room.right() - 8.0).max(lane_left);
     let lane = Rect::from_min_max(
-        pos2((room.left() + 48.0).min(room.right()), (room.center().y - 36.0).max(room.top())),
-        pos2((room.right() - 8.0).max(room.left()), (room.center().y + 36.0).min(room.bottom())),
+        pos2(lane_left, (room.center().y - 36.0).max(room.top())),
+        pos2(lane_right, (room.center().y + 36.0).min(room.bottom())),
     );
 
     let mut prompt = ui.new_child(UiBuilder::new().max_rect(lane).id_salt("timeline-empty-drop-prompt"));

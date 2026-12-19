@@ -5,7 +5,7 @@ use craft::behavior::IconId;
 use craft::theme::Variant;
 use craft::timeline::ui::stack::TrackSizes;
 use craft::timeline::ui::{ThumbnailMode, TimelineToolbar};
-use craft::ui::buttons::{Button, ToggleButton};
+use craft::ui::buttons::{Button, IconButton, ToggleButton};
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
 use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Divider;
@@ -18,6 +18,36 @@ use serde_json::json;
 
 use crate::FilmcraftApp;
 use crate::state::Tool;
+
+/// Opens the existing Add Tracks dialog from the timeline toolbar.
+pub(crate) fn add_tracks(ui: &mut Ui, enabled: bool) -> Response {
+    IconButton::new(IconSpec::svg(IconId::new("plus")))
+        .label(tl!("Add Tracks"))
+        .enabled(enabled)
+        .automation_key("timeline.addTracks")
+        .show(ui)
+        .response
+}
+
+/// Undo and Redo follow the engine's availability state.
+pub(crate) fn history(ui: &mut Ui, undo: bool, enabled: bool) -> Response {
+    let (icon, label, key) = if undo {
+        ("undo", tl!("Undo"), "timeline.undo")
+    } else {
+        ("redo", tl!("Redo"), "timeline.redo")
+    };
+    IconButton::new(IconSpec::svg(IconId::new(icon)))
+        .label(label)
+        .enabled(enabled)
+        .automation_key(key)
+        .show(ui)
+        .response
+}
+
+/// A visual separator between track tools and history actions.
+pub(crate) fn separator(ui: &mut Ui) {
+    Divider::vertical().show(ui);
+}
 
 /// Shows the Nest toggle, the toolbar's lead member, lit while sequences edit in as nests. The response
 /// goes back through the lead slot to [`after`], which runs the command.
@@ -51,10 +81,11 @@ pub(crate) fn quick_tool(ui: &mut Ui, tool: Tool, active: bool) -> Response {
 /// Maps what the framework's toolbar buttons reported to engine commands. The commands toggle, so no
 /// `on` parameter is sent.
 pub(crate) fn after(app: &mut FilmcraftApp, ctx: &egui::Context, toolbar: &TimelineToolbar) {
-    // The lead slot's members come back in the order `toolbar_lead` returned them: Nest,
-    // then the compact Selection, Razor and Hand tool buttons.
-    if toolbar.lead.first().is_some_and(Response::clicked) {
-        run(app, "sequence.nestSequences", json!({}));
+    // The lead slot order is Add Tracks, Selection, Razor, Hand, Undo, Redo, then Nest.
+    if toolbar.lead.first().is_some_and(Response::clicked)
+        && let Err(error) = crate::menus::invoke(app, ctx, "sequence.addTracks", json!({}))
+    {
+        app.ui.status = error;
     }
     for (index, tool) in [(1, Tool::Selection), (2, Tool::Razor), (3, Tool::Hand)] {
         if toolbar.lead.get(index).is_some_and(Response::clicked)
@@ -62,6 +93,19 @@ pub(crate) fn after(app: &mut FilmcraftApp, ctx: &egui::Context, toolbar: &Timel
         {
             app.ui.status = error;
         }
+    }
+    if toolbar.lead.get(4).is_some_and(Response::clicked)
+        && let Err(error) = crate::menus::invoke(app, ctx, "edit.undo", json!({}))
+    {
+        app.ui.status = error;
+    }
+    if toolbar.lead.get(5).is_some_and(Response::clicked)
+        && let Err(error) = crate::menus::invoke(app, ctx, "edit.redo", json!({}))
+    {
+        app.ui.status = error;
+    }
+    if toolbar.lead.get(6).is_some_and(Response::clicked) {
+        run(app, "sequence.nestSequences", json!({}));
     }
     if toolbar.snap.value().is_some() {
         run(app, "sequence.snap", json!({}));
