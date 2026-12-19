@@ -606,7 +606,8 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
             if let Some(creator_panel) = creator_panel {
                 let header_panel = if panels::creator_library::is_library_panel(self.app, shown) { shown } else { creator_panel };
                 panels::creator_library::show_header(self.app, ui, header_panel);
-                let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
+                let other_panels: Vec<PanelKind> =
+                    members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
                 for panel in other_panels {
                     show_panel_selector(self.app, ui, panel, panel == shown);
                 }
@@ -697,13 +698,7 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
 /// Draw a compact native-panel selector in a titled dock header.
 fn show_panel_selector(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, active: bool) {
     let label = crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string();
-    if ToggleButton::new(label, Bind::given(active))
-        .automation_key(format!("panel.tab.{}", panel.id()))
-        .show(ui)
-        .edit
-        .response
-        .clicked()
-    {
+    if ToggleButton::new(label, Bind::given(active)).automation_key(format!("panel.tab.{}", panel.id())).show(ui).edit.response.clicked() {
         app.show_panel(panel);
     }
 }
