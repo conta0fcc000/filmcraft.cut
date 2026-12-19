@@ -529,10 +529,7 @@ fn empty_project_properties_show_the_real_project_details() {
 
     assert_eq!(d.label("info.project.name"), "Untitled");
     let row_value = |d: &mut Driver, label: &str| {
-        d.harness
-            .query_all_by_label(label)
-            .find_map(|node| node.value())
-            .unwrap_or_else(|| panic!("Project Details should show the {label} row"))
+        d.harness.query_all_by_label(label).find_map(|node| node.value()).unwrap_or_else(|| panic!("Project Details should show the {label} row"))
     };
     assert_eq!(row_value(&mut d, "Location"), "Not saved yet");
     assert_eq!(row_value(&mut d, "Status"), "Not saved");
@@ -554,10 +551,7 @@ fn saved_project_details_show_the_stored_path_and_ingest_configuration() {
     d.frames(4);
 
     let row_value = |d: &mut Driver, label: &str| {
-        d.harness
-            .query_all_by_label(label)
-            .find_map(|node| node.value())
-            .unwrap_or_else(|| panic!("Project Details should show the {label} row"))
+        d.harness.query_all_by_label(label).find_map(|node| node.value()).unwrap_or_else(|| panic!("Project Details should show the {label} row"))
     };
     assert_eq!(row_value(&mut d, "Location"), "C:/Projects/Example.fcproj");
     assert_eq!(row_value(&mut d, "Status"), "Saved");

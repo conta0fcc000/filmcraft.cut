@@ -37,11 +37,7 @@ fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
     let ingest = &project.settings.ingest;
 
     Text::new(project.name.clone()).elide(Elide::End).automation_key("info.project.name").show(ui);
-    line(
-        ui,
-        tl!("Location"),
-        app.session.path.clone().unwrap_or_else(|| tl!("Not saved yet").into()),
-    );
+    line(ui, tl!("Location"), app.session.path.clone().unwrap_or_else(|| tl!("Not saved yet").into()));
     let status = if app.session.path.is_none() {
         tl!("Not saved")
     } else if app.session.revision == app.session.saved_revision {
@@ -65,10 +61,7 @@ fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
     line(ui, tl!("Media import"), media_handling.into());
 
     if ingest.enabled {
-        let destination = ingest
-            .destination
-            .clone()
-            .unwrap_or_else(|| tl!("Default media-relative destination").into());
+        let destination = ingest.destination.clone().unwrap_or_else(|| tl!("Default media-relative destination").into());
         line(ui, tl!("Destination"), destination);
         if !ingest.preset.is_empty() {
             line(ui, tl!("Ingest preset"), ingest.preset.clone());

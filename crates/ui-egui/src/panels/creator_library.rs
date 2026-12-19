@@ -1,11 +1,11 @@
 //! CapCut-inspired category navigation embedded in the left creator-library panel group.
 //! Each category still selects FilmCraft's existing native panel; no editing engine is duplicated.
 
+use crate::FilmcraftApp;
 use crate::dock::PanelKind;
 use crate::state::{CreatorCategory, Mode};
-use crate::FilmcraftApp;
 
-use egui::{pos2, vec2, Rect, UiBuilder};
+use egui::{Rect, UiBuilder, pos2, vec2};
 
 const NAV_HEIGHT: f32 = 50.0;
 const BUTTON_HEIGHT: f32 = 46.0;
@@ -201,27 +201,20 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
 
     let active = app.ui.creator_category;
     let mut chosen = None;
-    egui::ScrollArea::horizontal()
-        .id_salt("creator-library-category-scroll")
-        .auto_shrink([false, false])
-        .max_height(NAV_HEIGHT)
-        .show(&mut nav, |ui| {
-            ui.horizontal(|ui| {
-                for category in CreatorCategory::ALL {
-                    let title = format!("{}\n{}", category.glyph(), category.label());
-                    let button_width = (category.label().chars().count() as f32 * 5.4 + 14.0).clamp(46.0, 72.0);
-                    let button = egui::Button::new(egui::RichText::new(title).size(9.5)).selected(active == category);
-                    if ui.add_sized(vec2(button_width, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
-                        chosen = Some(category);
-                    }
+    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(NAV_HEIGHT).show(&mut nav, |ui| {
+        ui.horizontal(|ui| {
+            for category in CreatorCategory::ALL {
+                let title = format!("{}\n{}", category.glyph(), category.label());
+                let button_width = (category.label().chars().count() as f32 * 5.4 + 14.0).clamp(46.0, 72.0);
+                let button = egui::Button::new(egui::RichText::new(title).size(9.5)).selected(active == category);
+                if ui.add_sized(vec2(button_width, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
+                    chosen = Some(category);
                 }
-            });
+            }
         });
+    });
 
-    nav.painter().line_segment(
-        [nav_rect.left_bottom(), nav_rect.right_bottom()],
-        ui.visuals().widgets.noninteractive.bg_stroke,
-    );
+    nav.painter().line_segment([nav_rect.left_bottom(), nav_rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
     if let Some(category) = chosen {
         let ctx = ui.ctx().clone();
@@ -267,10 +260,7 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
     rail.vertical(|ui| {
         ui.add_space(8.0);
         let import = ui
-            .add_sized(
-                vec2(width, 34.0),
-                egui::Button::new(tl!("Import").to_string()).fill(ui.visuals().selection.bg_fill),
-            )
+            .add_sized(vec2(width, 34.0), egui::Button::new(tl!("Import").to_string()).fill(ui.visuals().selection.bg_fill))
             .on_hover_text(tl!("Import media").to_string());
         if import.clicked()
             && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({}))
@@ -291,10 +281,7 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
         ];
         for (label, destination) in destinations {
             let selected = panel == destination;
-            if ui
-                .add_sized(vec2(width, 32.0), egui::Button::new(label).selected(selected))
-                .clicked()
-            {
+            if ui.add_sized(vec2(width, 32.0), egui::Button::new(label).selected(selected)).clicked() {
                 if destination == PanelKind::MediaBrowser {
                     set_media_file_types(app, &ctx, "all");
                 }
@@ -326,11 +313,7 @@ fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
             (tl!("Sound Tools").to_string(), PanelKind::EssentialSound, tl!("Essential Sound presets and clip controls").to_string()),
         ] {
             let selected = panel == destination;
-            if ui
-                .add_sized(vec2(width, 34.0), egui::Button::new(label).selected(selected))
-                .on_hover_text(tooltip)
-                .clicked()
-            {
+            if ui.add_sized(vec2(width, 34.0), egui::Button::new(label).selected(selected)).on_hover_text(tooltip).clicked() {
                 if destination == PanelKind::MediaBrowser {
                     set_media_file_types(app, &ctx, "audio");
                 } else {

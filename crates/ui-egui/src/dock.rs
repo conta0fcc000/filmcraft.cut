@@ -902,11 +902,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                     ],
                     0,
                 ),
-                hsplit(
-                    Ratio(0.52),
-                    tabs(&[Program, Source], 0),
-                    tabs(&[Properties, EffectControls, Info, Metadata], 0),
-                ),
+                hsplit(Ratio(0.52), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
             ),
             bottom_editing(),
         ),
@@ -1298,8 +1294,16 @@ mod tests {
         let persisted = WorkspacePrefs::from_set(&set);
         assert_eq!(saved_docking(&persisted, "Editing"), workspace("Editing"), "the old saved override is replaced by the new built-in layout");
         assert_eq!(saved_docking(&persisted, "My Creator Setup"), workspace("Audio"), "other named workspaces survive the migration");
-        assert_eq!(saved_docking(&persisted, "Editing (previous saved layout)"), workspace("All Panels"), "the former Editing override remains accessible as a custom workspace");
-        assert_eq!(saved_docking(&persisted, "Editing (previous session layout)"), workspace("All Panels"), "the last transient Editing arrangement is also preserved");
+        assert_eq!(
+            saved_docking(&persisted, "Editing (previous saved layout)"),
+            workspace("All Panels"),
+            "the former Editing override remains accessible as a custom workspace"
+        );
+        assert_eq!(
+            saved_docking(&persisted, "Editing (previous session layout)"),
+            workspace("All Panels"),
+            "the last transient Editing arrangement is also preserved"
+        );
         assert_eq!(persisted.current, "Editing", "the current built-in workspace stays selected");
         assert!(persisted.last.is_none(), "the new built-in Editing layout starts clean after migration");
         assert_eq!(persisted.creator_layout_version, CREATOR_LAYOUT_VERSION);
