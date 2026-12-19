@@ -772,6 +772,11 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         make_sticker("sticker-wow", "Sticker – Wow", "WOW!", 2, 0x7c3aed, 0.0, 10.0),
         make_sticker("sticker-ok", "Sticker – OK", "OK", 1, 0x15803d, 0.0, 0.0),
         make_sticker("sticker-tip", "Sticker – Tip", "TIP", 0, 0xca8a04, 82.0, 0.0),
+        make_sticker("sticker-live", "Sticker – Live", "LIVE", 1, 0xdc2626, 0.0, 0.0),
+        make_sticker("sticker-follow", "Sticker – Follow", "FOLLOW", 0, 0x2563eb, 64.0, 0.0),
+        make_sticker("sticker-hot", "Sticker – Hot", "HOT", 2, 0xf97316, 0.0, 12.0),
+        make_sticker("sticker-verified", "Sticker – Verified", "VERIFIED", 1, 0x16a34a, 0.0, 0.0),
+        make_sticker("sticker-alert", "Sticker – Alert", "!", 2, 0xb91c1c, 0.0, 3.0),
     ]);
 
     v
@@ -802,6 +807,10 @@ mod tests {
         for cat in ["Lower Thirds", "Titles", "End Credits", "Callouts", "Stickers"] {
             assert!(all.iter().any(|t| t.category == cat), "{cat}");
         }
+        assert!(
+            all.iter().filter(|template| template.category == "Stickers").count() >= 10,
+            "the built-in Sticker library should offer at least ten editable designs"
+        );
         for t in all {
             t.validate().unwrap_or_else(|e| panic!("{}: {e}", t.name));
             let back = GraphicsTemplate::from_bytes(t.to_json().as_bytes()).unwrap();
