@@ -19,6 +19,17 @@ fn clip_names(tracks: &[filmcraft_project::Track], at: filmcraft_time::Tick) -> 
     tracks.iter().map(|track| track.item_at(at).map_or("", |clip| clip.name.as_str())).collect()
 }
 
+fn aspect_ratio(width: u32, height: u32) -> String {
+    fn gcd(mut a: u32, mut b: u32) -> u32 {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a.max(1)
+    }
+    let divisor = gcd(width, height);
+    format!("{}:{}", width / divisor, height / divisor)
+}
+
 /// Project-level details shown when the Properties inspector has no selected item or active sequence.
 /// Values come from the current Session/Project model; absent paths are never guessed.
 fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
@@ -145,6 +156,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                                 seq.settings.sample_rate
                             ),
                         );
+                        line(ui, tl!("Aspect Ratio"), aspect_ratio(seq.settings.width, seq.settings.height));
                         let at = app.session.playhead();
                         line(ui, tl!("Playhead"), format_time(at, seq.settings.frame_rate, seq.settings.drop_frame, seq.settings.display, 48000));
                         // Keep the timecode and performance counters live. Replay only unchanged track rows.
