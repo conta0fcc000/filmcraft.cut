@@ -599,13 +599,11 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
     /// framework still owns each group, its menu and its drag handle; these buttons activate
     /// the original FilmCraft panels in place of the native tab strip.
     fn group_header(&mut self, members: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
-        if panels::creator_library::is_library_panel(self.app, members[active]) {
-            ui.set_min_height(42.0);
-        } else if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
+        let Some(shown) = members.get(active).copied() else { return };
+        if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
             // Keep monitor, inspector and Timeline group headers aligned with the stacked creator-category strip.
             ui.set_min_height(42.0);
         }
-        let Some(shown) = members.get(active).copied() else { return };
 
         if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
             let creator_panel = members.iter().copied().find(|panel| panels::creator_library::is_library_panel(self.app, *panel));
