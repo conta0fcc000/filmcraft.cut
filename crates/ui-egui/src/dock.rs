@@ -195,9 +195,9 @@ pub fn bin_float_size() -> egui::Vec2 {
     egui::vec2(BIN_WINDOW[2], BIN_WINDOW[3])
 }
 
-/// The built-in Editing workspace's current layout generation. Older saved Editing layouts
-/// predate the Creator workspace and must not override its new default on first launch.
-const CREATOR_LAYOUT_VERSION: u8 = 1;
+/// The built-in Editing workspace's current layout generation. Each structural refresh preserves
+/// prior saved Editing arrangements as separate workspaces before replacing the default.
+const CREATOR_LAYOUT_VERSION: u8 = 2;
 
 /// Window ▸ Workspaces: the user's own workspaces and saved changes to the built-in ones, and the
 /// workspace in use (reopened at launch).
@@ -865,6 +865,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[Timeline], 0), tabs(&[AudioMeters], 0)),
         )
     };
+    // The Creator workspace keeps the meter panel available as a tab instead of reserving a
+    // permanent right-hand column, so the Timeline can use the full remaining width.
+    let bottom_creator_editing = || hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline, AudioMeters], 0));
     match name {
         "Assembly" => vsplit(
             Ratio(0.52),
@@ -904,7 +907,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 ),
                 hsplit(Ratio(0.52), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
             ),
-            bottom_editing(),
+            bottom_creator_editing(),
         ),
         "Color" => hsplit(
             Ratio(0.79),
@@ -997,7 +1000,7 @@ pub trait LayoutExt {
     fn visible_panels(&self) -> Vec<PanelKind>;
     /// Put the Timeline panel back where the workspaces keep it (left of the audio meters) after
     /// it was closed, so opening a sequence always has somewhere to show it.
-    fn restore_timeline(&mut self);
+    fn restore_timeline(&mut self, creator_workspace: bool);
     /// Add a panel as a tab next to `near` (else Project, Program or the first docked panel).
     fn open_near(&mut self, panel: PanelKind, near: PanelKind);
 }
@@ -1017,21 +1020,27 @@ impl LayoutExt for Layout {
         self.panels().into_iter().copied().filter(|&panel| self.is_visible(panel)).collect()
     }
 
-    fn restore_timeline(&mut self) {
+    fn restore_timeline(&mut self, creator_workspace: bool) {
         if self.contains(&PanelKind::Timeline) {
             return;
         }
-        fn beside_meters(n: &mut Node<PanelKind>) -> bool {
+        fn beside_meters(n: &mut Node<PanelKind>, creator_workspace: bool) -> bool {
             match n {
-                Node::Split { first, second, .. } => beside_meters(first) || beside_meters(second),
+                Node::Split { first, second, .. } => {
+                    beside_meters(first, creator_workspace) || beside_meters(second, creator_workspace)
+                }
                 Node::Tabs { panels, .. } if panels.as_slice() == [PanelKind::AudioMeters] => {
-                    *n = hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[PanelKind::Timeline], 0), tabs(&[PanelKind::AudioMeters], 0));
+                    *n = if creator_workspace {
+                        tabs(&[PanelKind::Timeline, PanelKind::AudioMeters], 0)
+                    } else {
+                        hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[PanelKind::Timeline], 0), tabs(&[PanelKind::AudioMeters], 0))
+                    };
                     true
                 }
                 _ => false,
             }
         }
-        if !self.root.as_mut().is_some_and(beside_meters) {
+        if !self.root.as_mut().is_some_and(|root| beside_meters(root, creator_workspace)) {
             self.open_near(PanelKind::Timeline, PanelKind::Project);
         }
     }
@@ -1157,13 +1166,14 @@ mod tests {
         assert!(group_shows(&inspector, PanelKind::Properties), "Properties should be the initial inspector tab");
         assert!(!group_contains(&library, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
 
-        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline_and_meters, .. } = *lower else {
-            panic!("the bottom workspace should give almost all its width to the Timeline");
+        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline_group, .. } = *lower else {
+            panic!("the bottom workspace should give the Timeline all remaining width after the Tools rail");
         };
         assert_eq!(width, TOOLS_WIDTH);
         assert!(group_contains(&tools, &[PanelKind::Tools]));
-        assert!(group_contains(&timeline_and_meters, &[PanelKind::Timeline]));
-        assert!(group_contains(&timeline_and_meters, &[PanelKind::AudioMeters]), "Audio Meters remain available in the bottom rail");
+        assert!(group_contains(&timeline_group, &[PanelKind::Timeline, PanelKind::AudioMeters]));
+        assert!(group_shows(&timeline_group, PanelKind::Timeline), "Timeline should be the initial tab");
+        assert!(!group_shows(&timeline_group, PanelKind::AudioMeters), "Audio Meters should not take permanent space");
     }
 
     /// The fixed sizes of a tree's splits, depth first.
@@ -1185,9 +1195,36 @@ mod tests {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
-            let expected = vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)];
+            let expected = if w == "Editing" {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH)]
+            } else {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
+            };
             assert_eq!(fixed, expected, "{w}");
         }
+    }
+
+    #[test]
+    fn creator_workspace_restores_timeline_as_the_front_tab_beside_audio_meters() {
+        let mut layout = workspace("Editing");
+        layout.apply(Action::close(PanelKind::Timeline)).unwrap();
+        assert!(!layout.contains(&PanelKind::Timeline));
+        assert!(layout.contains(&PanelKind::AudioMeters));
+
+        layout.restore_timeline(true);
+        assert!(layout.is_visible(PanelKind::Timeline));
+        fn timeline_group(node: &Node<PanelKind>) -> Option<&[PanelKind]> {
+            match node {
+                Node::Tabs { panels, .. } if panels.contains(&PanelKind::Timeline) => Some(panels),
+                Node::Split { first, second, .. } => timeline_group(first).or_else(|| timeline_group(second)),
+                _ => None,
+            }
+        }
+        assert_eq!(
+            timeline_group(layout.root.as_ref().unwrap()),
+            Some(&[PanelKind::Timeline, PanelKind::AudioMeters][..]),
+            "the meter view remains available without taking width from the Timeline"
+        );
     }
 
     /// A saved workspace keeps its docked fixed split sizes and ratios; a floating window saved
@@ -1230,7 +1267,7 @@ mod tests {
         assert_eq!(d.root, None);
         d.open_near(PanelKind::Program, PanelKind::Project);
         assert!(d.is_visible(PanelKind::Program));
-        d.restore_timeline();
+        d.restore_timeline(false);
         assert!(d.is_visible(PanelKind::Timeline));
         // a tree without Project or Program: the panel joins the first group
         let mut d = Layout::new(Some(hsplit(SplitSize::Ratio(0.5), tabs(&[PanelKind::Effects], 0), tabs(&[PanelKind::Markers], 0))), Vec::new());
