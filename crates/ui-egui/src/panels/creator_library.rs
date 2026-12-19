@@ -216,11 +216,17 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
         choose_category(app, category);
     }
 
-    let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
-    let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
-    let content_rect = Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max);
+    let content_rect = if app.ui.creator_category == CreatorCategory::Media {
+        let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
+        let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
+        draw_project_rail(app, ui, panel, rail_rect);
+        Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
+    } else {
+        // Audio, Text, Effects and other categories use the full library body; their native panels
+        // already own the relevant inner tabs, folders and browser controls.
+        body_rect
+    };
 
-    draw_project_rail(app, ui, panel, rail_rect);
     let mut content = ui.new_child(UiBuilder::new().max_rect(content_rect).id_salt(("creator-library-content", panel.id())));
     content.set_clip_rect(content_rect.intersect(ui.clip_rect()));
     super::show_native(app, &mut content, panel, content_rect);
