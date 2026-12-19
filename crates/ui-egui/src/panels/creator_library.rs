@@ -8,7 +8,6 @@ use crate::FilmcraftApp;
 use egui::{pos2, vec2, Rect, UiBuilder};
 
 const NAV_HEIGHT: f32 = 50.0;
-const BUTTON_WIDTH: f32 = 53.0;
 const BUTTON_HEIGHT: f32 = 46.0;
 
 impl CreatorCategory {
@@ -199,8 +198,9 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
             ui.horizontal(|ui| {
                 for category in CreatorCategory::ALL {
                     let title = format!("{}\n{}", category.glyph(), category.label());
+                    let button_width = (category.label().chars().count() as f32 * 5.4 + 14.0).clamp(46.0, 72.0);
                     let button = egui::Button::new(egui::RichText::new(title).size(9.5)).selected(active == category);
-                    if ui.add_sized(vec2(BUTTON_WIDTH, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
+                    if ui.add_sized(vec2(button_width, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
                         chosen = Some(category);
                     }
                 }
