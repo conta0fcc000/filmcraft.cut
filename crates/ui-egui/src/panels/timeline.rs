@@ -326,14 +326,13 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                         if let Some(last_used) = last_used {
                             *picker_last_used_ref.borrow_mut() = Some(last_used);
                         }
-                        let selection = toolbar::quick_tool(ui, Tool::Selection, selected_tool == Tool::Selection);
                         let razor = toolbar::quick_tool(ui, Tool::Razor, selected_tool == Tool::Razor);
                         let hand = toolbar::quick_tool(ui, Tool::Hand, selected_tool == Tool::Hand);
                         toolbar::separator(ui);
                         let undo = toolbar::history(ui, true, can_undo);
                         let redo = toolbar::history(ui, false, can_redo);
                         let nest = toolbar::nest(ui, nest_on);
-                        vec![add_tracks, picker, selection, razor, hand, undo, redo, nest]
+                        vec![add_tracks, picker, razor, hand, undo, redo, nest]
                     })
                     .split_marks(split)
                     .render_bar(&render_bar)

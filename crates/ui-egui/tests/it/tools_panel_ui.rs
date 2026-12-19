@@ -91,7 +91,8 @@ fn selecting_a_shape_while_tools_is_hidden_updates_its_slot() {
 fn the_editing_workspace_uses_the_timeline_tool_picker_instead_of_a_permanent_rail() {
     let mut d = Driver::demo();
     assert!(!d.has("panel.Tools"), "the Editing workspace does not reserve a permanent Tools column");
-    assert!(d.has("timeline.toolPicker"), "the Timeline toolbar offers the grouped tool picker");
+    assert!(d.has("timeline.toolPicker"), "the Timeline toolbar shows the current tool and opens the grouped picker");
+    assert!(!d.has("timeline.tool.Selection"), "Selection is not repeated beside the current-tool picker");
     d.click("timeline.toolPicker");
     d.frames(3);
     for tool in ["tools.Selection", "tools.Razor", "tools.Pen", "tools.Type"] {
