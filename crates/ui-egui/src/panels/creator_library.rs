@@ -174,7 +174,8 @@ fn choose_category(app: &mut FilmcraftApp, category: CreatorCategory) {
     app.show_panel(category.panel());
 }
 
-/// Draw the category strip in the left library body, then keep the selected native panel below it.
+/// Draw the CapCut-like top category strip and the functional project navigation beside the
+/// selected native library panel. Only real FilmCraft destinations are offered in the side rail.
 pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
     if let Some(category) = category_for_panel(app, panel) {
         app.ui.creator_category = category;
@@ -182,7 +183,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
 
     let nav_height = NAV_HEIGHT.min(rect.height());
     let nav_rect = Rect::from_min_size(rect.min, vec2(rect.width(), nav_height));
-    let content_rect = Rect::from_min_max(pos2(rect.left(), nav_rect.bottom()), rect.max);
+    let body_rect = Rect::from_min_max(pos2(rect.left(), nav_rect.bottom()), rect.max);
 
     let mut nav = ui.new_child(UiBuilder::new().max_rect(nav_rect).id_salt("creator-library-category-strip"));
     nav.set_clip_rect(nav_rect.intersect(ui.clip_rect()));
@@ -197,7 +198,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
         .show(&mut nav, |ui| {
             ui.horizontal(|ui| {
                 for category in CreatorCategory::ALL {
-                    let title = format!("{}\n{}", category.glyph(), category.label());
+                    let title = format!("{}\\n{}", category.glyph(), category.label());
                     let button = egui::Button::new(egui::RichText::new(title).size(9.5)).selected(active == category);
                     if ui.add_sized(vec2(BUTTON_WIDTH, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
                         chosen = Some(category);
@@ -215,9 +216,65 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
         choose_category(app, category);
     }
 
+    let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
+    let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
+    let content_rect = Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max);
+
+    draw_project_rail(app, ui, panel, rail_rect);
     let mut content = ui.new_child(UiBuilder::new().max_rect(content_rect).id_salt(("creator-library-content", panel.id())));
     content.set_clip_rect(content_rect.intersect(ui.clip_rect()));
     super::show_native(app, &mut content, panel, content_rect);
+}
+
+/// The side rail mirrors the functional part of CapCut's project navigation. Commands that FilmCraft
+/// does not implement yet (online AI creation, cloud spaces or subproject modes) are deliberately
+/// omitted rather than represented by inactive controls.
+fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
+    let ctx = ui.ctx().clone();
+    let mut rail = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("creator-project-side-rail"));
+    rail.set_clip_rect(rect.intersect(ui.clip_rect()));
+    rail.painter().rect_filled(rect, egui::CornerRadius::ZERO, ui.visuals().extreme_bg_color);
+    rail.painter().line_segment(
+        [rect.right_top(), rect.right_bottom()],
+        ui.visuals().widgets.noninteractive.bg_stroke,
+    );
+
+    let width = (rect.width() - 12.0).max(64.0);
+    rail.vertical(|ui| {
+        ui.add_space(8.0);
+        let import = ui
+            .add_sized(
+                vec2(width, 34.0),
+                egui::Button::new(tl!("Import").to_string()).fill(ui.visuals().selection.bg_fill),
+            )
+            .on_hover_text(tl!("Import media").to_string());
+        if import.clicked()
+            && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({}))
+        {
+            app.ui.status = error;
+        }
+
+        ui.add_space(8.0);
+        ui.label(egui::RichText::new(tl!("Project").to_string()).small().weak());
+        ui.add_space(3.0);
+
+        let destinations = [
+            (tl!("Media").to_string(), PanelKind::Project),
+            (tl!("Media Browser").to_string(), PanelKind::MediaBrowser),
+            (tl!("Libraries").to_string(), PanelKind::Libraries),
+            (tl!("Markers").to_string(), PanelKind::Markers),
+            (tl!("History").to_string(), PanelKind::History),
+        ];
+        for (label, destination) in destinations {
+            let selected = panel == destination;
+            if ui
+                .add_sized(vec2(width, 32.0), egui::Button::new(label).selected(selected))
+                .clicked()
+            {
+                app.show_panel(destination);
+            }
+        }
+    });
 }
 
 #[cfg(test)]
