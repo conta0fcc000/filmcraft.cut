@@ -370,6 +370,44 @@ mod tests {
     }
 
     #[test]
+    fn creator_categories_configure_their_existing_native_content() {
+        let ctx = egui::Context::default();
+        crate::framework::install_headless(&ctx);
+        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+
+        for category in CreatorCategory::ALL {
+            choose_category(&mut app, &ctx, category);
+            assert_eq!(app.ui.creator_category, category, "{category:?} remains selected");
+            assert!(app.ui.dock.contains(&category.panel()), "{category:?} opens its native panel");
+
+            match category {
+                Media => assert_eq!(app.session.prefs.media_browser.file_types, "all"),
+                Audio => assert_eq!(app.session.prefs.media_browser.file_types, "audio"),
+                Text => {
+                    assert_eq!(app.ui.gfx_templates.tab, "browse");
+                    assert_eq!(app.ui.gfx_templates.category, "Titles");
+                }
+                Stickers => {
+                    assert_eq!(app.ui.gfx_templates.tab, "browse");
+                    assert_eq!(app.ui.gfx_templates.category, "Stickers");
+                }
+                Effects => assert_eq!(app.ui.expanded_fx, ["Video Effects"]),
+                Transitions => assert!(app.ui.expanded_fx.iter().any(|folder| folder == "Video Transitions/Dissolve")),
+                Captions => assert_eq!(app.ui.text_tab, "Captions"),
+                Filters => {
+                    assert!(app.ui.lumetri_grid_folder.is_some());
+                    assert!(app.ui.expanded_fx.iter().any(|folder| folder == filmcraft_project::vtransition::COLOR_PRESETS_FOLDER_KEY));
+                }
+                Adjustments => assert!(app.ui.lumetri_grid_folder.is_none()),
+                Templates => {
+                    assert_eq!(app.ui.gfx_templates.tab, "browse");
+                    assert!(app.ui.gfx_templates.category.is_empty());
+                }
+            }
+        }
+    }
+
+    #[test]
     fn every_creator_category_routes_to_an_existing_native_panel() {
         for category in CreatorCategory::ALL {
             assert!(PanelKind::ALL.contains(&category.panel()), "{category:?}");
