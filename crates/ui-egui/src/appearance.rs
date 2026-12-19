@@ -8,7 +8,7 @@
 
 use std::sync::{Arc, LazyLock};
 
-use craft::theme::{AppDefaults, AppSizes, ComponentSet, ContrastChoice, Mode, ModeChoice, MotionChoice, Rgba, Size, ThemeId, ThemePair};
+use craft::theme::{AppDefaults, AppSizes, ComponentSet, ContrastChoice, Mode, ModeChoice, MotionChoice, Rgba, Size, SizeValue, ThemeId, ThemePair};
 use craft::theme_store::{Accepted, SelectionChange, StoreOptions, SuiteClient, SuiteDir, SuiteWatch};
 use craft::timeline::ui::{HeaderLayout, Letterbox, MarkerNames, MarkerPlacement, SwitchFaces};
 use craft::ui::bars::BreadcrumbLook;
@@ -56,6 +56,16 @@ const JBMONO: &str = "jbmono";
 /// The app's size overrides (`sizes.json`), parsed once; a bad file is logged and ignored
 /// (`sizes_json_parses` fails CI on one).
 static SIZES: LazyLock<Arc<AppSizes>> = LazyLock::new(|| Arc::new(AppSizes::parse_or_default(include_bytes!("sizes.json"))));
+
+/// The Editing workspace uses a taller dock header so stacked Creator category buttons have
+/// room for their icon, caption and vertical spacing. Other workspaces retain the shipped sizes.
+static EDITING_SIZES: LazyLock<Arc<AppSizes>> = LazyLock::new(|| {
+    let mut sizes = (**SIZES).clone();
+    let panel_header = SizeValue::Number(48.0);
+    sizes.compact.insert("size.panel_header".into(), panel_header);
+    sizes.comfortable.insert("size.panel_header".into(), panel_header);
+    Arc::new(sizes)
+});
 
 /// The craft-fonts faces this build embedded (empty without `CRAFT_FONTS_DIR`), as the font stack
 /// takes them.
@@ -539,7 +549,11 @@ fn seed_change(prefs: &AppearancePrefs) -> SelectionChange {
 /// The root values `app`'s window installs each frame ([`root_env`] of the suite's accepted selection and the
 /// saved highlight), before its scale and library theme.
 pub fn app_root_env(app: &FilmcraftApp, system: &SystemState) -> RootEnv {
-    root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color)
+    let mut env = root_env(app.theme.accepted(), system, &app.session.prefs.appearance.highlight_color);
+    if app.ui.mode == crate::state::Mode::Edit && app.ui.workspace == "Editing" {
+        env.sizes = Arc::clone(&EDITING_SIZES);
+    }
+    env
 }
 
 /// The suite selection of the default appearance prefs, motion following the system: what Settings ▸ Appearance's
@@ -593,6 +607,24 @@ mod tests {
             Mode::Light => SuiteChoice { theme_light: id, mode: Some(ModeChoice::Light), ..SuiteChoice::default() },
         };
         Accepted { suite, ..Accepted::default() }
+    }
+
+    #[test]
+    fn editing_workspace_gets_room_for_stacked_creator_navigation_only() {
+        let ctx = egui::Context::default();
+        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+        let system = SystemState::default();
+
+        app.ui.mode = crate::state::Mode::Edit;
+        app.ui.workspace = "Editing".into();
+        let editing = app_root_env(&app, &system);
+        assert_eq!(editing.sizes.compact.get("size.panel_header"), Some(&SizeValue::Number(48.0)));
+        assert_eq!(editing.sizes.comfortable.get("size.panel_header"), Some(&SizeValue::Number(48.0)));
+
+        app.ui.workspace = "Color".into();
+        let other = app_root_env(&app, &system);
+        assert_eq!(other.sizes.compact.get("size.panel_header"), SIZES.compact.get("size.panel_header"));
+        assert_eq!(other.sizes.comfortable.get("size.panel_header"), SIZES.comfortable.get("size.panel_header"));
     }
 
     /// Only a highlight of one's own replaces the theme's accent: the saved default, in any case, and
