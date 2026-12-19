@@ -886,3 +886,30 @@ fn radial_style_preserves_corner_and_resets_center_and_roundness_independently()
     assert_eq!(params["roundness"], json!({"Float":17.0}));
     assert_eq!(params["angle"], json!({"Float":47.0}));
 }
+
+
+/// The Editing creator rail opens the native video-effect and transition catalogues, and
+/// switching categories clears the old search so the new category is not left apparently empty.
+#[test]
+fn editing_creator_navigation_opens_effects_and_transitions_catalogues() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+
+    d.click("creator.category.effects");
+    d.frames(3);
+    assert!(d.find("effects.folder.Video Effects").is_some(), "Effects opens the native Video Effects folder");
+
+    d.ok("ui.set", json!({"effectsSearch": "Gaussian Blur"}));
+    d.frames(3);
+    assert!(d.find("effects.item.gaussian_blur").is_some(), "the native effect catalogue is searchable");
+
+    d.click("creator.category.transitions");
+    d.frames(4);
+    assert_eq!(d.value("effects.search").as_deref(), Some(""), "switching categories clears the old search");
+    assert!(d.find("effects.folder.Video Transitions").is_some(), "Transitions opens its native folder");
+    assert!(d.find("effects.folder.Video Transitions/Dissolve").is_some(), "the Dissolve group is expanded");
+    assert!(d.find("effects.item.cross_dissolve").is_some(), "the actual transition definition is listed");
+    assert!(d.find("effects.item.gaussian_blur").is_none(), "the previous category's effect is no longer shown");
+}
+
