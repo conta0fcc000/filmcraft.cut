@@ -1140,6 +1140,28 @@ fn background_activation_imports(audio_on_timeline: bool) {
 /// A bin window's own Import, from its background menu or a double-click on its background, imports into the bin the
 /// window shows, not the one the Project panel shows.
 #[test]
+fn floating_bin_windows_keep_their_footer_import_in_creator_workspace() {
+    let (mut d, _files) = scripted_driver(demo_session());
+    let bin = d.exec("file.newBin", json!({"name": "Floating Creator Bin"}))["bin"].as_u64().unwrap();
+    d.ok("ui.menu.invoke", json!({"id": "projectPanel.openBin", "params": {"bin": bin, "how": "newWindow"}}));
+    d.frames(4);
+
+    let panel = d
+        .app()
+        .ui
+        .dock
+        .panels()
+        .into_iter()
+        .copied()
+        .find(|panel| matches!(panel, filmcraft_ui_egui::dock::PanelKind::Bin(_)))
+        .expect("floating bin panel");
+    let filmcraft_ui_egui::dock::PanelKind::Bin(number) = panel else { unreachable!() };
+    let prefix = format!("projectBin.{number}");
+    assert!(d.has(&format!("{prefix}.button.project.import")), "a floating bin keeps the original footer Import");
+    assert!(!d.has(&format!("{prefix}.importTop")), "the Project-only top Import is not added to floating bins");
+}
+
+#[test]
 fn a_bin_windows_own_import_goes_to_its_bin() {
     use craft::host::{Files, Picked};
     let dir = media_dir("window-import");

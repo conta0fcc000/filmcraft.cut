@@ -183,8 +183,8 @@ pub fn font(app: &FilmcraftApp) -> f32 {
 }
 
 /// Whether the Project panel is using the CapCut-inspired creator workspace.
-fn creator_workspace(app: &FilmcraftApp) -> bool {
-    app.ui.mode == crate::state::Mode::Edit && app.ui.workspace == "Editing"
+fn creator_workspace(app: &FilmcraftApp, panel: Panel) -> bool {
+    app.ui.mode == crate::state::Mode::Edit && app.ui.workspace == "Editing" && panel == Panel::Main
 }
 
 /// The panel the user works in: the focused bin window, else the Project panel's shown tab.
@@ -825,7 +825,7 @@ fn show_body(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Panel) {
     let prefs = app.session.prefs.project_panel.clone();
     let preview = prefs.preview_area.then(|| preview_of(app));
     let shown = shown_bin_of(app, panel);
-    let creator = creator_workspace(app);
+    let creator = creator_workspace(app, panel);
     if creator {
         let import = Button::new(tl!("Import").to_string())
             .icon(IconSpec::svg(IconId::new("add")))
@@ -1131,15 +1131,15 @@ fn apply_events(
                     let anchor = new_item.map_or(Anchor::Pointer, Anchor::Rect);
                     app.ui.project_panel.menu = Some(HeldMenu { panel, target: MenuTarget::NewItem, anchor });
                 }
-                IMPORT if !creator_workspace(app) => {
+                IMPORT if !creator_workspace(app, panel) => {
                     let shown = shown_bin_of(app, panel);
                     let params = if shown == app.session.project.root.id { json!({}) } else { json!({"bin": shown.0}) };
                     actions.push(("file.import".into(), params));
                 }
-                action if action == if creator_workspace(app) { FIND_WITHOUT_IMPORT } else { FIND } => {
+                action if action == if creator_workspace(app, panel) { FIND_WITHOUT_IMPORT } else { FIND } => {
                     actions.push(("edit.find".into(), json!({})));
                 }
-                action if action == if creator_workspace(app) { AUTOMATE_WITHOUT_IMPORT } else { AUTOMATE } => {
+                action if action == if creator_workspace(app, panel) { AUTOMATE_WITHOUT_IMPORT } else { AUTOMATE } => {
                     actions.push(("clip.automateToSequence".into(), json!({})));
                 }
                 _ => {}
