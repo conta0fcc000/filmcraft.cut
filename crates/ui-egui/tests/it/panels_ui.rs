@@ -93,10 +93,39 @@ fn every_panel_opens_from_the_window_menu() {
     ] {
         d.ok("ui.menu.invoke", json!({"id": format!("window.panel.{panel}")}));
         d.frames(3);
-        assert!(d.has(&format!("panel.tab.{panel}")), "{panel} has no tab");
+        assert!(d.has(&format!("panel.{panel}")), "{panel} has no dock group header");
         assert!(!d.ids(key).is_empty(), "{panel}: no {key} widgets");
         assert_eq!(d.ok("ui.inspect", json!({}))["ui"]["focused"], json!(panel));
     }
+}
+
+/// The creator categories replace the library's truncated tabs in the Editing workspace,
+/// while the monitor and inspector retain selectable native-panel destinations.
+#[test]
+fn creator_category_navigation_lives_in_the_dock_header() {
+    let mut d = Driver::demo();
+    assert!(d.has("creator.category.media"));
+    assert!(d.has("creator.category.audio"));
+    assert!(d.has("panel.tab.Source"));
+    assert!(d.has("panel.tab.EffectControls"));
+    assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
+
+    assert!(d.has("creator.import"));
+    assert!(d.has("project.importTop"), "the Project media toolbar has its own Import action");
+    for id in ["creator.media.media", "creator.media.mediaBrowser", "creator.media.libraries", "creator.media.markers", "creator.media.history"] {
+        assert!(d.has(id), "the Media sidebar should expose {id}");
+    }
+    d.click("creator.media.mediaBrowser");
+    assert_eq!(d.app().session.prefs.media_browser.file_types, "all");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::MediaBrowser);
+
+    d.click("creator.category.audio");
+    assert_eq!(d.app().session.prefs.media_browser.file_types, "audio");
+    assert!(d.has("creator.audio.audioFiles"));
+    assert!(d.has("creator.audio.soundTools"));
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::MediaBrowser);
+    d.click("creator.audio.soundTools");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::EssentialSound);
 }
 
 /// #284 point 3: the panel menu's Maximize Frame keeps the layout (Restore Frame brings it back),
@@ -513,7 +542,117 @@ fn info_follows_the_timeline_item_and_keeps_sequence_information() {
     assert_eq!(d.label("info.item"), name, "the item header belongs to Info, not another panel");
     assert!(!d.label("info.sequence").is_empty());
     assert!(d.harness.query_all_by_label("Settings").next().is_some(), "Info keeps its lower sequence-information section");
+    let sequence = d.app().session.active_sequence().unwrap();
+    let (mut width, mut height) = (sequence.settings.width, sequence.settings.height);
+    while height != 0 {
+        (width, height) = (height, width % height);
+    }
+    assert_eq!(d.info_row("Aspect Ratio"), Some(format!("{}:{}", sequence.settings.width / width.max(1), sequence.settings.height / width.max(1))));
     d.snapshot("panels-info-timeline-selection", None);
+}
+
+#[test]
+fn source_and_program_keep_independent_magnification_when_focus_changes() {
+    let mut d = Driver::demo();
+    d.frames(3);
+
+    assert!(d.has("panel.tab.Source"));
+    assert!(d.has("panel.tab.Program"));
+
+    d.click("panel.tab.Source");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::Source);
+    d.ok("ui.menu.invoke", json!({"id": "view.magnification.200"}));
+    assert_eq!(d.app().ui.source.zoom, Some(2.0));
+    assert_eq!(d.app().ui.program.zoom, None);
+
+    d.click("panel.tab.Program");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::Program);
+    d.ok("ui.menu.invoke", json!({"id": "view.magnification.100"}));
+    assert_eq!(d.app().ui.program.zoom, Some(1.0));
+    assert_eq!(d.app().ui.source.zoom, Some(2.0));
+
+    d.click("panel.tab.Source");
+    assert_eq!(d.app().ui.source.zoom, Some(2.0));
+    assert_eq!(d.app().ui.program.zoom, Some(1.0));
+}
+
+#[test]
+fn properties_inspector_switches_between_sequence_and_clip_context() {
+    let mut d = Driver::demo();
+    let clip = d.app().session.active_sequence().unwrap().video_tracks[0].items[0].id;
+    d.frames(4);
+
+    assert!(d.has("info.sequence"), "the empty Properties inspector shows active-sequence details");
+    assert!(!d.has("properties.section.Transform"));
+
+    d.click(&format!("timeline.clip.{}", clip.0));
+    d.frames(3);
+    assert!(d.has("properties.section.Transform"), "selecting a clip opens its actual Properties");
+    assert!(!d.has("info.sequence"), "the sequence fallback is replaced, not left stale");
+
+    d.ok("ui.key", json!({"key": "Cmd+Shift+A"}));
+    d.frames(3);
+    assert!(!d.has("properties.section.Transform"), "clearing selection removes stale clip properties");
+    assert!(d.has("info.sequence"), "the Properties inspector returns to sequence details");
+}
+
+#[test]
+fn program_monitor_controls_keep_fit_ratio_and_fullscreen_without_duplicate_options() {
+    let mut d = Driver::demo();
+    d.frames(4);
+
+    assert!(d.has("program.zoom"), "the zoom selector includes Fit and magnification levels");
+    assert!(d.has("program.aspectRatio"), "the active sequence ratio opens Sequence Settings");
+    assert!(d.has("program.fullScreen"), "the Program monitor keeps its full-screen action");
+    assert!(!d.has("program.zoom.fitQuick"), "Fit is not repeated beside the zoom selector");
+    assert!(!d.has("program.resolution"), "playback resolution remains available in the Settings menu");
+}
+
+#[test]
+fn empty_project_properties_show_the_real_project_details() {
+    let mut d = Driver::with(Session::default());
+    d.frames(4);
+
+    assert_eq!(d.label("info.project.name"), "Untitled");
+    let row_value = |d: &mut Driver, label: &str| {
+        d.harness.query_all_by_label(label).find_map(|node| node.value()).unwrap_or_else(|| panic!("Project Details should show the {label} row"))
+    };
+    assert_eq!(row_value(&mut d, "Location"), "Not saved yet");
+    assert_eq!(row_value(&mut d, "Status"), "Not saved");
+    assert_eq!(row_value(&mut d, "Media import"), "Original media (ingest disabled)");
+    assert_eq!(row_value(&mut d, "Display Format"), "Timecode");
+    assert_eq!(row_value(&mut d, "Audio Display"), "Audio Samples");
+    assert_eq!(row_value(&mut d, "Capture Format"), "DV");
+    assert_eq!(row_value(&mut d, "Title Safe Area"), "20% horizontal · 20% vertical");
+    assert_eq!(row_value(&mut d, "Action Safe Area"), "10% horizontal · 10% vertical");
+    assert!(d.has("info.project.modify"), "Project Details opens the existing Project Settings dialog");
+    for label in ["Captured and Generated", "Video Previews", "Audio Previews", "Project Auto Save"] {
+        assert!(!row_value(&mut d, label).is_empty(), "Project Details should resolve {label}");
+    }
+    assert!(d.harness.query_all_by_label("No sequence is open").next().is_some());
+}
+
+#[test]
+fn saved_project_details_show_the_stored_path_and_ingest_configuration() {
+    let mut session = Session::default();
+    session.path = Some("C:/Projects/Example.fcproj".into());
+    let settings = &mut Arc::make_mut(&mut session.project).settings;
+    settings.ingest.enabled = true;
+    settings.ingest.action = filmcraft_project::IngestAction::CopyAndCreateProxies;
+    settings.ingest.destination = Some("D:/Media".into());
+    settings.ingest.preset = "proxy-h264".into();
+
+    let mut d = Driver::with(session);
+    d.frames(4);
+
+    let row_value = |d: &mut Driver, label: &str| {
+        d.harness.query_all_by_label(label).find_map(|node| node.value()).unwrap_or_else(|| panic!("Project Details should show the {label} row"))
+    };
+    assert_eq!(row_value(&mut d, "Location"), "C:/Projects/Example.fcproj");
+    assert_eq!(row_value(&mut d, "Status"), "Saved");
+    assert_eq!(row_value(&mut d, "Media import"), "Copy media and create proxies");
+    assert_eq!(row_value(&mut d, "Destination"), "D:/Media");
+    assert_eq!(row_value(&mut d, "Ingest preset"), "proxy-h264");
 }
 
 #[test]
@@ -1201,21 +1340,21 @@ fn full_screen_on_monitor_reopens_a_closed_monitor() {
     assert_eq!(d.app().ui.dock.floating.len(), 1, "the reopened Program monitor floats");
     d.ok("ui.menu.invoke", json!({"id": "view.restoreProgramMonitor"}));
     assert!(d.app().ui.dock.floating.is_empty(), "Restore docks the reopened monitor again");
-    assert_eq!(d.app().ui.dock, startup, "Restore puts the reopened monitor back top-right");
+    assert_eq!(d.app().ui.dock, startup, "Restore returns the reopened monitor to this workspace's startup layout");
     list_displays(None);
 }
 
 #[test]
-fn restore_program_monitor_returns_the_preview_top_right_like_startup() {
-    // Restore Program Monitor means the startup position (top right, beside the Source monitor),
-    // not whichever spot Full Screen on Monitor happened to float the preview from.
+fn restore_program_monitor_returns_the_preview_to_its_workspace_startup_slot() {
+    // Restore Program Monitor means the workspace's default dock slot, not whichever spot
+    // Full Screen on Monitor happened to float the preview from.
     let mut d = Driver::demo();
     let startup = d.app().ui.dock.clone();
     // Closed: the View menu item brings it back at the startup position.
     d.ok("ui.panel.close", json!({"panel": "Program"}));
     let r = d.ok("ui.menu.invoke", json!({"id": "view.restoreProgramMonitor"}));
     assert_eq!(r["restored"], "Program");
-    assert_eq!(d.app().ui.dock, startup, "a closed preview comes back top-right");
+    assert_eq!(d.app().ui.dock, startup, "a closed preview returns to its workspace startup layout");
     // Docked elsewhere: it moves back instead of staying at the bottom left.
     d.ok(
         "ui.menu.invoke",
@@ -1223,7 +1362,7 @@ fn restore_program_monitor_returns_the_preview_top_right_like_startup() {
     );
     assert_ne!(d.app().ui.dock, startup, "the preview moves away from the startup position");
     d.ok("ui.menu.invoke", json!({"id": "view.restoreProgramMonitor"}));
-    assert_eq!(d.app().ui.dock, startup, "a docked preview moves back top-right");
+    assert_eq!(d.app().ui.dock, startup, "a docked preview returns to its workspace startup layout");
 }
 
 #[test]

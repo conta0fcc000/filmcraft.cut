@@ -272,6 +272,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let palette = label_palette(app);
     let render_bar = render_bar(app, seq_id);
     let storage = model::Storage::new(app, seq);
+    let picker_last_used = std::cell::RefCell::new(None);
     let (output, (view, v_scroll, a_scroll)) = {
         let shared: &FilmcraftApp = app;
         let mut model = model::SequenceModel::new(shared, seq, &storage);
@@ -287,7 +288,12 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         let mut split = UiSplitMarks::default();
         (split.video_in, split.video_out) = (seq.split.video_in, seq.split.video_out);
         (split.audio_in, split.audio_out) = (seq.split.audio_in, seq.split.audio_out);
+        let can_add_tracks = shared.session.is_enabled("sequence.addTracks");
+        let can_undo = shared.session.is_enabled("edit.undo");
+        let can_redo = shared.session.is_enabled("edit.redo");
         let nest_on = !shared.session.state.sequences_as_clips;
+        let selected_tool = shared.ui.tool;
+        let picker_last_used_ref = &picker_last_used;
         // A sequence with no saved view is fitted when it is first shown.
         let fit = tv.fit_requested;
         let output = craft::ui::runtime::env::with_env(
@@ -313,7 +319,21 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     .divider(tv.split)
                     .content(move |cx, face, visible, info| clips::paint(shared, cx, face, visible, info))
                     .wheel_scroll(wheel)
-                    .toolbar_lead(move |ui: &mut egui::Ui| vec![toolbar::nest(ui, nest_on)])
+                    .toolbar_lead(move |ui: &mut egui::Ui| {
+                        let add_tracks = toolbar::add_tracks(ui, can_add_tracks);
+                        toolbar::separator(ui);
+                        let (picker, last_used) = toolbar::tool_picker(shared, ui);
+                        if let Some(last_used) = last_used {
+                            *picker_last_used_ref.borrow_mut() = Some(last_used);
+                        }
+                        let razor = toolbar::quick_tool(ui, Tool::Razor, selected_tool == Tool::Razor);
+                        let hand = toolbar::quick_tool(ui, Tool::Hand, selected_tool == Tool::Hand);
+                        toolbar::separator(ui);
+                        let undo = toolbar::history(ui, true, can_undo);
+                        let redo = toolbar::history(ui, false, can_redo);
+                        let nest = toolbar::nest(ui, nest_on);
+                        vec![add_tracks, picker, razor, hand, undo, redo, nest]
+                    })
                     .split_marks(split)
                     .render_bar(&render_bar)
                     .work_area_tooltip(work_area_tip(seq))
@@ -329,6 +349,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         );
         (output, model.finish())
     };
+    if let Some(last_used) = picker_last_used.into_inner() {
+        *app.ui.tool_rail.last_used = last_used;
+    }
     let tv = &mut app.ui.timeline;
     (tv.time, tv.v_scroll, tv.a_scroll) = (view, v_scroll, a_scroll);
 

@@ -200,6 +200,65 @@ fn export_dialog_and_install_round_trip() {
     assert!(used.as_array().unwrap().iter().any(|f| f["family"] == "Noto Serif"), "{used}");
 }
 
+#[test]
+fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
+    let mut d = Driver::demo("creator-categories");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+
+    let categories = d.ids("creator.category.");
+    assert!(categories.contains(&"creator.category.text".to_string()), "{categories:?}");
+    assert!(categories.contains(&"creator.category.stickers".to_string()), "{categories:?}");
+    assert!(categories.contains(&"creator.category.templates".to_string()), "{categories:?}");
+
+    // Text opens the actual title templates.
+    d.ok("ui.click", json!({"id": "creator.category.text"}));
+    d.frames(4);
+    assert!(d.ids("gfxTemplates.item.").contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
+
+    // A selection from Text must not survive when the library switches to Stickers.
+    d.ok("ui.click", json!({"id": "gfxTemplates.item.builtin:title-basic"}));
+    d.frames(2);
+    d.ok("ui.click", json!({"id": "creator.category.stickers"}));
+    d.frames(4);
+    let sticker_items = d.ids("gfxTemplates.item.");
+    assert_eq!(sticker_items.len(), 10, "the original sticker collection is visible: {sticker_items:?}");
+    assert!(sticker_items.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()));
+    assert!(!sticker_items.contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
+
+    d.exec("playhead.set", json!({"seconds": 300}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(2);
+    assert!(d.clips_named("Title – Basic").is_empty(), "Apply must not place the title hidden by the new category");
+
+    // A sticker is a real two-layer graphic and its text remains editable after placement.
+    d.ok("ui.click", json!({"id": "gfxTemplates.item.builtin:sticker-new"}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+    let clips = d.clips_named("Sticker – New");
+    assert_eq!(clips.len(), 1, "the sticker was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 2, "badge and label are separate editable layers");
+    assert!(layers.iter().any(|layer| layer["text"] == "NEW"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.label"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "WELCOME"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "WELCOME"), "{edited}");
+
+    // Templates opens the complete library, not a fixed Text or Sticker subset.
+    d.ok("ui.click", json!({"id": "creator.category.templates"}));
+    d.frames(4);
+    let all_templates = d.ids("gfxTemplates.item.");
+    assert!(all_templates.contains(&"gfxTemplates.item.builtin:title-basic".to_string()), "{all_templates:?}");
+    assert!(all_templates.contains(&"gfxTemplates.item.builtin:lower-third-slab".to_string()), "{all_templates:?}");
+    assert!(all_templates.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()), "{all_templates:?}");
+}
+
 /// #611: installing a file FilmCraft refuses (a ZIP — EffectCraft's template package renamed
 /// to .fcgt) from the Browse panel must say why on the status bar, not do nothing.
 #[test]

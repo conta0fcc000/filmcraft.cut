@@ -5,9 +5,9 @@ use craft::behavior::IconId;
 use craft::theme::Variant;
 use craft::timeline::ui::stack::TrackSizes;
 use craft::timeline::ui::{ThumbnailMode, TimelineToolbar};
-use craft::ui::buttons::{Button, ToggleButton};
+use craft::ui::buttons::{Button, IconButton, ToggleButton};
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, PopupKind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Divider;
 use craft::ui::layout_components::Stack;
 use craft::ui::popover::Popover;
@@ -17,6 +17,58 @@ use egui::{Response, Ui};
 use serde_json::json;
 
 use crate::FilmcraftApp;
+use crate::state::Tool;
+
+/// Opens the existing Add Tracks dialog from the timeline toolbar.
+pub(crate) fn add_tracks(ui: &mut Ui, enabled: bool) -> Response {
+    IconButton::new(IconSpec::svg(IconId::new("plus"))).label(tl!("Add Tracks")).enabled(enabled).automation_key("timeline.addTracks").show(ui).response
+}
+
+/// The complete grouped tool rail opens from the Timeline toolbar, keeping the Creator workspace free of a permanent
+/// left-hand Tools column. Its commands remain the same native tool commands and flyouts as the standalone panel.
+pub(crate) fn tool_picker(app: &FilmcraftApp, ui: &mut Ui) -> (Response, Option<craft::ui::rails::LastUsed<Tool>>) {
+    let open_id = ui.scope_id().with("timeline.toolPicker.open");
+    let mut open = ui.data(|data| data.get_temp::<bool>(open_id)).unwrap_or(false);
+    let tool_icon = app.ui.tool.icon();
+    let icon = IconId::new(tool_icon.name());
+    let opener = IconButton::new(IconSpec::svg(icon))
+        .label(crate::i18n::t(app.ui.tool.label()).to_owned())
+        .tooltip(tl!("Select Timeline Tool"))
+        .popup(PopupKind::Menu)
+        .expanded(open)
+        .selected(open)
+        .automation_key("timeline.toolPicker")
+        .show(ui)
+        .response;
+    if opener.clicked() {
+        open = !open;
+    }
+
+    let mut last_used = None;
+    let _ =
+        Popover::new(tl!("Timeline Tools"), Bind::bound(&mut open)).automation_key("timeline.toolPicker.popover").opened_by(&opener).show(ui, |ui, body| {
+            let (did_select, remembered) = crate::panels::tools::show_picker(app, ui);
+            if let Some(remembered) = remembered {
+                last_used = Some(remembered);
+            }
+            if did_select {
+                body.request_close();
+            }
+        });
+    ui.data_mut(|data| data.insert_temp(open_id, open));
+    (opener, last_used)
+}
+
+/// Undo and Redo follow the engine's availability state.
+pub(crate) fn history(ui: &mut Ui, undo: bool, enabled: bool) -> Response {
+    let (icon, label, key) = if undo { ("undo", tl!("Undo"), "timeline.undo") } else { ("redo", tl!("Redo"), "timeline.redo") };
+    IconButton::new(IconSpec::svg(IconId::new(icon))).label(label).enabled(enabled).automation_key(key).show(ui).response
+}
+
+/// A visual separator between track tools and history actions.
+pub(crate) fn separator(ui: &mut Ui) {
+    Divider::vertical().show(ui);
+}
 
 /// Shows the Nest toggle, the toolbar's lead member, lit while sequences edit in as nests. The response
 /// goes back through the lead slot to [`after`], which runs the command.
@@ -30,11 +82,50 @@ pub(crate) fn nest(ui: &mut Ui, on: bool) -> Response {
         .response
 }
 
+/// A compact Timeline tool toggle. Picking it goes back through the app's real tool command.
+pub(crate) fn quick_tool(ui: &mut Ui, tool: Tool, active: bool) -> Response {
+    let glyph = match tool {
+        Tool::Selection => "selection_arrow",
+        Tool::Razor => "razor",
+        Tool::Hand => "hand",
+        _ => "selection_arrow",
+    };
+    ToggleButton::new(crate::i18n::t(tool.label()).to_owned(), Bind::given(active))
+        .icon(IconSpec::svg(IconId::new(glyph)))
+        .icon_only()
+        .automation_key(format!("timeline.tool.{tool:?}"))
+        .show(ui)
+        .edit
+        .response
+}
+
 /// Maps what the framework's toolbar buttons reported to engine commands. The commands toggle, so no
 /// `on` parameter is sent.
 pub(crate) fn after(app: &mut FilmcraftApp, ctx: &egui::Context, toolbar: &TimelineToolbar) {
-    // The lead slot's members come back in the order `toolbar_lead` returned them: Nest first.
-    if toolbar.lead.first().is_some_and(Response::clicked) {
+    // The lead slot order is Add Tracks, current Tool Picker, Razor, Hand, Undo, Redo, then Nest.
+    if toolbar.lead.first().is_some_and(Response::clicked)
+        && let Err(error) = crate::menus::invoke(app, ctx, "sequence.addTracks", json!({}))
+    {
+        app.ui.status = error;
+    }
+    for (index, tool) in [(2, Tool::Razor), (3, Tool::Hand)] {
+        if toolbar.lead.get(index).is_some_and(Response::clicked)
+            && let Err(error) = crate::menus::invoke(app, ctx, tool.command_id(), json!({}))
+        {
+            app.ui.status = error;
+        }
+    }
+    if toolbar.lead.get(4).is_some_and(Response::clicked)
+        && let Err(error) = crate::menus::invoke(app, ctx, "edit.undo", json!({}))
+    {
+        app.ui.status = error;
+    }
+    if toolbar.lead.get(5).is_some_and(Response::clicked)
+        && let Err(error) = crate::menus::invoke(app, ctx, "edit.redo", json!({}))
+    {
+        app.ui.status = error;
+    }
+    if toolbar.lead.get(6).is_some_and(Response::clicked) {
         run(app, "sequence.nestSequences", json!({}));
     }
     if toolbar.snap.value().is_some() {

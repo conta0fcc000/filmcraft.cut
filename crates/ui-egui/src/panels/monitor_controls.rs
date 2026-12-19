@@ -2,9 +2,10 @@
 
 use craft::behavior::IconId;
 use craft::theme::TypeRole;
+use craft::theme::Variant;
 use craft::timeline::ui::TimecodeField;
 use craft::ui::bars::{Bar, BarGroup, BarKind};
-use craft::ui::buttons::IconButton;
+use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{Bind, Entry, Props as _, Show as _, ShowContainer as _, Trigger};
 use craft::ui::display::{Divider, Shade, Text};
 use craft::ui::menu::{Menu, MenuItem};
@@ -17,7 +18,6 @@ use crate::FilmcraftApp;
 use crate::panels::monitor::Which;
 use crate::panels::monitor_time::StripCtx;
 use crate::panels::monitor_view::{self, ZOOMS};
-use crate::state::PlaybackRes;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum ZoomPick {
@@ -224,20 +224,29 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
     if source_drag {
         super::source_drag::buttons(app, ui);
     }
-    let view = monitor_view::view(app, which);
-    let resolution = view.res;
-    let use_gpu = monitor_view::uses_gpu_compositor(app, which, view);
-    let entries: Vec<_> = PlaybackRes::ALL.into_iter().map(|r| Entry::new(r, monitor_view::resolution_choice_label(r, use_gpu).to_string())).collect();
-    if let Some(pick) = Select::new(tl!("Select Playback Resolution"), Bind::given(resolution), &entries)
-        .automation_key(format!("{prefix}.resolution"))
-        .show(ui)
-        .value()
-        .copied()
-        && let Some((key, _)) = monitor_view::RES_NAMES.iter().find(|(_, resolution)| *resolution == pick)
-    {
-        dispatch(app, ui.ctx(), which, &format!("playbackRes.{key}"));
-    }
     settings(app, ui, which);
+    if which == Which::Program {
+        if let Some(sequence) = app.session.active_sequence() {
+            let display_width = filmcraft_project::conformed_size((sequence.settings.width, sequence.settings.height), sequence.settings.par, (1, 1))
+                .0
+                .round()
+                .clamp(1.0, f64::from(u32::MAX)) as u32;
+            let (mut a, mut b) = (display_width, sequence.settings.height.max(1));
+            while b != 0 {
+                (a, b) = (b, a % b);
+            }
+            let ratio = format!("{}:{}", display_width / a.max(1), sequence.settings.height.max(1) / a.max(1));
+            if Button::new(ratio).variant(Variant::GHOST).automation_key("program.aspectRatio").show(ui).clicked() {
+                crate::panels::sequence_settings::open(app, ui.ctx());
+            }
+        }
+        let fullscreen = IconButton::new(IconId::new("maximize_2")).label(tl!("Full Screen Program Monitor")).automation_key("program.fullScreen").show(ui);
+        if fullscreen.response.clicked()
+            && let Err(error) = crate::menus::invoke(app, ui.ctx(), "view.fullScreenProgram", json!({}))
+        {
+            app.ui.status = error;
+        }
+    }
 }
 
 fn timecode(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, strip: &StripCtx) -> egui::Vec2 {

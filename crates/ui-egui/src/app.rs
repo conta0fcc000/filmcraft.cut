@@ -404,7 +404,7 @@ impl FilmcraftApp {
                 filmcraft_engine::Event::OpenSequence(_) => {
                     // show the sequence with its own view (or fitted, the first time)
                     self.timeline_view_of = None;
-                    self.ui.dock.restore_timeline();
+                    self.ui.dock.restore_timeline(self.ui.workspace == "Editing");
                     let _ = self.apply_dock(craft::behavior::dock::Action::activate(PanelKind::Timeline));
                 }
                 filmcraft_engine::Event::OpenSource(_) | filmcraft_engine::Event::CueSource(_) => {

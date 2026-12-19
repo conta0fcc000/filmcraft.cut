@@ -195,6 +195,10 @@ pub fn bin_float_size() -> egui::Vec2 {
     egui::vec2(BIN_WINDOW[2], BIN_WINDOW[3])
 }
 
+/// The built-in Editing workspace's current layout generation. Each structural refresh preserves
+/// prior saved Editing arrangements as separate workspaces before replacing the default.
+const CREATOR_LAYOUT_VERSION: u8 = 3;
+
 /// Window ▸ Workspaces: the user's own workspaces and saved changes to the built-in ones, and the
 /// workspace in use (reopened at launch).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -217,11 +221,14 @@ pub struct WorkspacePrefs {
     /// takes the new one. A missing field reads as false; new preferences start true.
     #[serde(default)]
     pub tools_width_fitted: bool,
+    /// Generation of the built-in Editing layout. Missing means an older layout that needs migration.
+    #[serde(default)]
+    pub creator_layout_version: u8,
 }
 
 impl Default for WorkspacePrefs {
     fn default() -> Self {
-        Self { saved: Vec::new(), current: String::new(), last: None, lined_script_builtin: true, tools_width_fitted: true }
+        Self { saved: Vec::new(), current: String::new(), last: None, lined_script_builtin: true, tools_width_fitted: true, creator_layout_version: 0 }
     }
 }
 
@@ -263,9 +270,20 @@ impl WorkspacePrefs {
     /// entries named like a built-in become its `overrides`, and `last` becomes the current
     /// workspace's edit. An entry that does not read back is left out.
     pub fn into_set(self, builtin: &[NamedWorkspace<PanelKind>]) -> WorkspaceSet<PanelKind> {
+        let migrate_creator_layout = self.creator_layout_version < CREATOR_LAYOUT_VERSION;
         let mut set = WorkspaceSet::new(builtin.to_vec()).edits(WorkspaceEdits::UntilSaved).order(WorkspaceOrder::ByName).deletes(WorkspaceDeletes::Current);
         let read = |entry: &SavedWorkspace| read_saved(entry).map(|workspace| if self.tools_width_fitted { workspace } else { fit_tools(workspace) });
         for entry in &self.saved {
+            // "Editing" is a built-in, not a separately named custom workspace. Replace only this
+            // old built-in override; all user workspaces with their own names are retained.
+            if migrate_creator_layout && entry.name.eq_ignore_ascii_case("Editing") {
+                if let Some(workspace) = read(entry) {
+                    let name = unique_migrated_name(&set, "Editing (previous saved layout)");
+                    let id = free_id(&set, &name);
+                    set.saved.push(NamedWorkspace::new(id, name, workspace));
+                }
+                continue;
+            }
             let Some(workspace) = read(entry) else { continue };
             if let Some(own) = set.builtin.iter().find(|w| w.name == entry.name) {
                 let id = own.id.clone();
@@ -281,12 +299,19 @@ impl WorkspacePrefs {
             // a name that is no workspace stays as written, so closing does not erase it
             set.current = self.current.clone();
         }
-        if let Some(last) = &self.last
-            && let Some(workspace) = read(last)
-            && let Some(id) = saved_name_id(&set, &last.name)
-            && id == set.current
-        {
-            set.edited.insert(id, workspace);
+        if let Some(last) = &self.last {
+            if migrate_creator_layout && last.name.eq_ignore_ascii_case("Editing") {
+                if let Some(workspace) = read(last) {
+                    let name = unique_migrated_name(&set, "Editing (previous session layout)");
+                    let id = free_id(&set, &name);
+                    set.saved.push(NamedWorkspace::new(id, name, workspace));
+                }
+            } else if let Some(workspace) = read(last)
+                && let Some(id) = saved_name_id(&set, &last.name)
+                && id == set.current
+            {
+                set.edited.insert(id, workspace);
+            }
         }
         set
     }
@@ -306,6 +331,7 @@ impl WorkspacePrefs {
             last,
             lined_script_builtin: true,
             tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
         }
     }
 
@@ -411,6 +437,15 @@ fn free_id(set: &WorkspaceSet<PanelKind>, name: &str) -> String {
         return base;
     }
     (2..).map(|n| format!("{base}-{n}")).find(|id| !taken(id)).unwrap_or_default()
+}
+
+/// A unique display name for a legacy Editing layout preserved during the Creator migration.
+fn unique_migrated_name(set: &WorkspaceSet<PanelKind>, base: &str) -> String {
+    let taken = |name: &str| set.builtin.iter().chain(&set.saved).any(|workspace| workspace.name.eq_ignore_ascii_case(name));
+    if !taken(base) {
+        return base.to_owned();
+    }
+    (2..).map(|n| format!("{base} {n}")).find(|name| !taken(name)).unwrap_or_else(|| format!("{base} (preserved)"))
 }
 
 /// The built-in workspaces as the set's built-ins, in [`WORKSPACES`] order, each titled in the interface language.
@@ -830,6 +865,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[Timeline], 0), tabs(&[AudioMeters], 0)),
         )
     };
+    // The Creator workspace uses the full lower width for the Timeline; its Tools rail opens from the
+    // toolbar as a grouped popover, while Audio Meters stays available as a secondary tab.
+    let bottom_creator_editing = || tabs(&[Timeline, AudioMeters], 0);
     match name {
         "Assembly" => vsplit(
             Ratio(0.52),
@@ -839,6 +877,37 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                 hsplit(Ratio(0.5), tabs(&[Source, EffectControls, AudioClipMixer, Metadata], 0), tabs(&[Program], 0)),
             ),
             bottom_editing(),
+        ),
+        // Editing: a creator library at left, the Program/Source monitor in the center,
+        // contextual controls at right, and the Timeline across the lower workspace. The Source
+        // viewer is a tab rather than a permanent fourth column, leaving the Program monitor wide.
+        "Editing" => vsplit(
+            Ratio(0.55),
+            hsplit(
+                Ratio(0.25),
+                tabs(
+                    &[
+                        Project,
+                        MediaBrowser,
+                        Libraries,
+                        EssentialSound,
+                        AudioTrackMixer,
+                        AudioClipMixer,
+                        Text,
+                        Script,
+                        TextToSpeech,
+                        EssentialGraphics,
+                        Effects,
+                        Markers,
+                        History,
+                        LumetriColor,
+                        LumetriScopes,
+                    ],
+                    0,
+                ),
+                hsplit(Ratio(0.67), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
+            ),
+            bottom_creator_editing(),
         ),
         "Color" => hsplit(
             Ratio(0.79),
@@ -907,7 +976,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             hsplit(Ratio(0.26), tabs(&[Project, MediaBrowser, Libraries, Info, Effects, Markers, History], 0), bottom_editing()),
         ),
-        // Editing (default), Learning, Review — Premiere 26 factory layout:
+        // Learning and Review retain the original multi-panel editing arrangement:
         // top: Source group | Program | Properties; bottom: Project group | Tools | Timeline | Meters.
         _ => vsplit(
             Ratio(0.54),
@@ -929,9 +998,10 @@ pub trait LayoutExt {
     fn is_docked(&self, panel: PanelKind) -> bool;
     /// The shown panel of each frame in layout order, then of each floating window.
     fn visible_panels(&self) -> Vec<PanelKind>;
-    /// Put the Timeline panel back where the workspaces keep it (left of the audio meters) after
-    /// it was closed, so opening a sequence always has somewhere to show it.
-    fn restore_timeline(&mut self);
+    /// Put the Timeline back in the workspace's intended lower group after it was closed, so
+    /// opening a sequence always has somewhere to show it. Creator Editing keeps Audio Meters as
+    /// a secondary tab; the other workspaces keep the fixed right-hand meter rail.
+    fn restore_timeline(&mut self, creator_workspace: bool);
     /// Add a panel as a tab next to `near` (else Project, Program or the first docked panel).
     fn open_near(&mut self, panel: PanelKind, near: PanelKind);
 }
@@ -951,21 +1021,25 @@ impl LayoutExt for Layout {
         self.panels().into_iter().copied().filter(|&panel| self.is_visible(panel)).collect()
     }
 
-    fn restore_timeline(&mut self) {
+    fn restore_timeline(&mut self, creator_workspace: bool) {
         if self.contains(&PanelKind::Timeline) {
             return;
         }
-        fn beside_meters(n: &mut Node<PanelKind>) -> bool {
+        fn beside_meters(n: &mut Node<PanelKind>, creator_workspace: bool) -> bool {
             match n {
-                Node::Split { first, second, .. } => beside_meters(first) || beside_meters(second),
+                Node::Split { first, second, .. } => beside_meters(first, creator_workspace) || beside_meters(second, creator_workspace),
                 Node::Tabs { panels, .. } if panels.as_slice() == [PanelKind::AudioMeters] => {
-                    *n = hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[PanelKind::Timeline], 0), tabs(&[PanelKind::AudioMeters], 0));
+                    *n = if creator_workspace {
+                        tabs(&[PanelKind::Timeline, PanelKind::AudioMeters], 0)
+                    } else {
+                        hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[PanelKind::Timeline], 0), tabs(&[PanelKind::AudioMeters], 0))
+                    };
                     true
                 }
                 _ => false,
             }
         }
-        if !self.root.as_mut().is_some_and(beside_meters) {
+        if !self.root.as_mut().is_some_and(|root| beside_meters(root, creator_workspace)) {
             self.open_near(PanelKind::Timeline, PanelKind::Project);
         }
     }
@@ -1027,6 +1101,81 @@ mod tests {
         }
     }
 
+    #[test]
+    fn editing_uses_creator_library_center_monitor_and_right_inspector_above_timeline() {
+        fn group_shows(node: &Node<PanelKind>, panel: PanelKind) -> bool {
+            match node {
+                Node::Tabs { panels, active, .. } => panels.get(*active) == Some(&panel),
+                Node::Split { first, second, .. } => group_shows(first, panel) || group_shows(second, panel),
+                _ => false,
+            }
+        }
+
+        fn group_contains(node: &Node<PanelKind>, panels: &[PanelKind]) -> bool {
+            match node {
+                Node::Tabs { panels: group, .. } => panels.iter().all(|panel| group.contains(panel)),
+                Node::Split { first, second, .. } => group_contains(first, panels) || group_contains(second, panels),
+                _ => false,
+            }
+        }
+
+        let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower, .. }) = workspace("Editing").root else {
+            panic!("Editing should place the upper workspace above the Timeline");
+        };
+        assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
+
+        let Node::Split { axis: Axis::X, size: SplitSize::Ratio(library_width), first: library, second: center_and_inspector, .. } = *upper else {
+            panic!("the upper workspace should give the creator library its own column");
+        };
+        assert!((0.22..0.28).contains(&library_width), "the left library should use about one quarter of the upper workspace");
+
+        let Node::Split { axis: Axis::X, size: SplitSize::Ratio(center_width), first: preview, second: inspector, .. } = *center_and_inspector else {
+            panic!("the Program monitor and inspector should be the other two columns");
+        };
+        let monitor_share = (1.0 - library_width) * center_width;
+        let inspector_share = (1.0 - library_width) * (1.0 - center_width);
+        assert!(monitor_share > inspector_share * 1.8, "the Program monitor should own the wide center area");
+        assert!((0.85..1.15).contains(&(inspector_share / library_width)), "the inspector and library should have similar widths");
+
+        assert!(
+            group_contains(
+                &library,
+                &[
+                    PanelKind::Project,
+                    PanelKind::MediaBrowser,
+                    PanelKind::Libraries,
+                    PanelKind::EssentialSound,
+                    PanelKind::AudioTrackMixer,
+                    PanelKind::AudioClipMixer,
+                    PanelKind::Text,
+                    PanelKind::Script,
+                    PanelKind::TextToSpeech,
+                    PanelKind::EssentialGraphics,
+                    PanelKind::Effects,
+                    PanelKind::Markers,
+                    PanelKind::History,
+                    PanelKind::LumetriColor,
+                    PanelKind::LumetriScopes,
+                ]
+            ),
+            "native creator panels should remain available in the left library group"
+        );
+        assert!(group_contains(&preview, &[PanelKind::Program, PanelKind::Source]));
+        assert!(group_shows(&preview, PanelKind::Program), "Program should be the initial monitor tab");
+        assert!(!group_shows(&preview, PanelKind::Source), "Source should not take a permanent column");
+
+        assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
+        assert!(group_shows(&inspector, PanelKind::Properties), "Properties should be the initial inspector tab");
+        assert!(!group_contains(&library, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
+
+        let Node::Tabs { panels: timeline_panels, active, .. } = *lower else {
+            panic!("the Creator Timeline should occupy the full lower workspace without a permanent Tools column");
+        };
+        assert_eq!(timeline_panels.as_slice(), &[PanelKind::Timeline, PanelKind::AudioMeters]);
+        assert_eq!(active, 0, "Timeline should be the initial tab");
+        assert!(!workspace("Editing").contains(&PanelKind::Tools), "the grouped Tools rail is available from the Timeline toolbar");
+    }
+
     /// The fixed sizes of a tree's splits, depth first.
     fn fixed_splits(node: &Node<PanelKind>) -> Vec<SplitSize> {
         match node {
@@ -1040,15 +1189,42 @@ mod tests {
         }
     }
 
-    /// In every built-in workspace Tools and the Audio Meters keep their widths as the window
-    /// resizes; every other group resizes with it.
+    /// The built-in workspaces keep their utility rails at fixed widths; other groups resize.
     #[test]
-    fn workspaces_fix_only_tools_and_meters() {
+    fn workspaces_fix_only_their_utility_rails() {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
-            assert_eq!(fixed, vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)], "{w}");
+            let expected = if w == "Editing" {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH)]
+            } else {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
+            };
+            assert_eq!(fixed, expected, "{w}");
         }
+    }
+
+    #[test]
+    fn creator_workspace_restores_timeline_as_the_front_tab_beside_audio_meters() {
+        let mut layout = workspace("Editing");
+        layout.apply(Action::close(PanelKind::Timeline)).unwrap();
+        assert!(!layout.contains(&PanelKind::Timeline));
+        assert!(layout.contains(&PanelKind::AudioMeters));
+
+        layout.restore_timeline(true);
+        assert!(layout.is_visible(PanelKind::Timeline));
+        fn timeline_group(node: &Node<PanelKind>) -> Option<&[PanelKind]> {
+            match node {
+                Node::Tabs { panels, .. } if panels.contains(&PanelKind::Timeline) => Some(panels),
+                Node::Split { first, second, .. } => timeline_group(first).or_else(|| timeline_group(second)),
+                _ => None,
+            }
+        }
+        assert_eq!(
+            timeline_group(layout.root.as_ref().unwrap()),
+            Some(&[PanelKind::Timeline, PanelKind::AudioMeters][..]),
+            "the meter view remains available without taking width from the Timeline"
+        );
     }
 
     /// A saved workspace keeps its docked fixed split sizes and ratios; a floating window saved
@@ -1068,6 +1244,7 @@ mod tests {
             last: None,
             lined_script_builtin: true,
             tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
         };
         let loaded = saved_docking(&prefs, "Mine");
         assert!(loaded.is_docked(PanelKind::Tools) && loaded.is_visible(PanelKind::Info) && loaded.is_visible(PanelKind::Effects), "{loaded:?}");
@@ -1090,7 +1267,7 @@ mod tests {
         assert_eq!(d.root, None);
         d.open_near(PanelKind::Program, PanelKind::Project);
         assert!(d.is_visible(PanelKind::Program));
-        d.restore_timeline();
+        d.restore_timeline(false);
         assert!(d.is_visible(PanelKind::Timeline));
         // a tree without Project or Program: the panel joins the first group
         let mut d = Layout::new(Some(hsplit(SplitSize::Ratio(0.5), tabs(&[PanelKind::Effects], 0), tabs(&[PanelKind::Markers], 0))), Vec::new());
@@ -1124,11 +1301,114 @@ mod tests {
         assert_eq!(*size, SplitSize::FixedFirst(300.0));
         assert_eq!(saved_docking(&prefs, "Broken"), workspace("Broken"));
         let saved = SavedWorkspace { name: "Mine".into(), workspace: serde_json::to_value(Workspace::new(mine.clone())).unwrap(), ..Default::default() };
-        let prefs = WorkspacePrefs { saved: vec![saved], current: "Mine".into(), last: None, lined_script_builtin: true, tools_width_fitted: true };
+        let prefs = WorkspacePrefs {
+            saved: vec![saved],
+            current: "Mine".into(),
+            last: None,
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
+        };
         let text = serde_json::to_string(&prefs).unwrap();
         assert!(!text.contains("\"layout\":{\"Split\""), "{text}");
         let back: WorkspacePrefs = serde_json::from_str(&text).unwrap();
         assert_eq!(saved_docking(&back, "Mine"), mine);
+    }
+
+    #[test]
+    fn legacy_editing_layouts_migrate_without_touching_custom_workspaces() {
+        let old_editing = SavedWorkspace::new("Editing", &workspace("All Panels")).unwrap();
+        let custom = SavedWorkspace::new("My Creator Setup", &workspace("Audio")).unwrap();
+        let legacy_json = serde_json::json!({
+            "saved": [old_editing, custom],
+            "current": "Editing",
+            "last": SavedWorkspace::new("Editing", &workspace("All Panels")).unwrap()
+        });
+        let legacy: WorkspacePrefs = serde_json::from_value(legacy_json).unwrap();
+        assert_eq!(legacy.creator_layout_version, 0, "missing layout generation marks an old preferences file");
+
+        let set = legacy.into_set(&builtin_set());
+        let persisted = WorkspacePrefs::from_set(&set);
+        assert_eq!(saved_docking(&persisted, "Editing"), workspace("Editing"), "the old saved override is replaced by the new built-in layout");
+        assert_eq!(saved_docking(&persisted, "My Creator Setup"), workspace("Audio"), "other named workspaces survive the migration");
+        assert_eq!(
+            saved_docking(&persisted, "Editing (previous saved layout)"),
+            workspace("All Panels"),
+            "the former Editing override remains accessible as a custom workspace"
+        );
+        assert_eq!(
+            saved_docking(&persisted, "Editing (previous session layout)"),
+            workspace("All Panels"),
+            "the last transient Editing arrangement is also preserved"
+        );
+        assert_eq!(persisted.current, "Editing", "the current built-in workspace stays selected");
+        assert!(persisted.last.is_none(), "the new built-in Editing layout starts clean after migration");
+        assert_eq!(persisted.creator_layout_version, CREATOR_LAYOUT_VERSION);
+    }
+
+    #[test]
+    fn creator_layout_v1_overrides_are_preserved_when_v3_default_layout_arrives() {
+        let prior = workspace("All Panels");
+        let prefs = WorkspacePrefs {
+            saved: vec![SavedWorkspace::new("Editing", &prior).unwrap()],
+            current: "Editing".into(),
+            last: Some(SavedWorkspace::new("Editing", &prior).unwrap()),
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: 1,
+        };
+
+        let migrated = WorkspacePrefs::from_set(&prefs.into_set(&builtin_set()));
+        assert_eq!(saved_docking(&migrated, "Editing"), workspace("Editing"));
+        assert_eq!(saved_docking(&migrated, "Editing (previous saved layout)"), prior);
+        assert_eq!(saved_docking(&migrated, "Editing (previous session layout)"), prior);
+        assert_eq!(migrated.creator_layout_version, CREATOR_LAYOUT_VERSION);
+    }
+
+    #[test]
+    fn creator_layout_v2_migrates_the_docked_tools_rail_to_the_timeline_toolbar_without_data_loss() {
+        let prior = Layout::new(Some(hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[PanelKind::Tools], 0), tabs(&[PanelKind::Timeline], 0))), Vec::new());
+        let custom = workspace("Audio");
+        let prefs = WorkspacePrefs {
+            saved: vec![SavedWorkspace::new("Editing", &prior).unwrap(), SavedWorkspace::new("My Audio Setup", &custom).unwrap()],
+            current: "Editing".into(),
+            last: Some(SavedWorkspace::new("Editing", &prior).unwrap()),
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: 2,
+        };
+
+        let migrated = WorkspacePrefs::from_set(&prefs.into_set(&builtin_set()));
+        let editing = saved_docking(&migrated, "Editing");
+        assert_eq!(editing, workspace("Editing"));
+        assert!(!editing.contains(&PanelKind::Tools), "the new Editing workspace has no permanent Tools rail");
+        assert!(editing.contains(&PanelKind::Timeline));
+        let saved_backup = saved_docking(&migrated, "Editing (previous saved layout)");
+        assert!(saved_backup.contains(&PanelKind::Tools), "the previous Tools rail remains recoverable");
+        assert!(saved_backup.contains(&PanelKind::Timeline));
+        let session_backup = saved_docking(&migrated, "Editing (previous session layout)");
+        assert!(session_backup.contains(&PanelKind::Tools), "the last session's Tools rail remains recoverable");
+        assert_eq!(saved_docking(&migrated, "My Audio Setup"), custom);
+        assert_eq!(migrated.current, "Editing");
+        assert!(migrated.last.is_none());
+        assert_eq!(migrated.creator_layout_version, CREATOR_LAYOUT_VERSION);
+    }
+
+    #[test]
+    fn current_editing_layout_overrides_are_preserved_and_the_version_is_written() {
+        let custom_editing = workspace("All Panels");
+        let prefs = WorkspacePrefs {
+            saved: vec![SavedWorkspace::new("Editing", &custom_editing).unwrap()],
+            current: "Editing".into(),
+            last: None,
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
+        };
+        let set = prefs.into_set(&builtin_set());
+        let saved = WorkspacePrefs::from_set(&set);
+        assert_eq!(saved_docking(&saved, "Editing"), custom_editing);
+        assert_eq!(saved.creator_layout_version, CREATOR_LAYOUT_VERSION);
     }
 
     #[test]
@@ -1142,6 +1422,7 @@ mod tests {
             last: Some(saved("linedscript")),
             lined_script_builtin: false,
             tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
         };
         prefs.keep_custom_lined_script();
         let names: Vec<&str> = prefs.saved.iter().map(|entry| entry.name.as_str()).collect();
@@ -1158,6 +1439,7 @@ mod tests {
             last: None,
             lined_script_builtin: true,
             tools_width_fitted: true,
+            creator_layout_version: CREATOR_LAYOUT_VERSION,
         };
         marked.keep_custom_lined_script();
         assert_eq!(marked.saved[0].name, "Lined Script");
@@ -1374,6 +1656,7 @@ mod tests {
                 last: None,
                 lined_script_builtin: true,
                 tools_width_fitted: true,
+                creator_layout_version: CREATOR_LAYOUT_VERSION,
             };
             let text = serde_json::to_string(&prefs).unwrap();
             assert_eq!(saved_docking(&serde_json::from_str(&text).unwrap(), "Mine"), *layout, "{text}");

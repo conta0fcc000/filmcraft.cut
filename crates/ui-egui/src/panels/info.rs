@@ -1,5 +1,6 @@
 //! Information about the selected item and active sequence.
 
+use craft::ui::buttons::Button;
 use craft::ui::contract::{CaptionInk, Gap, LabelGap, MemoView, Pad, Props as _, Scroll, Show as _, ShowContainer as _};
 use craft::ui::display::{Divider, Elide, Text};
 use craft::ui::form::{Field, FieldGroup};
@@ -19,6 +20,75 @@ fn clip_names(tracks: &[filmcraft_project::Track], at: filmcraft_time::Tick) -> 
     tracks.iter().map(|track| track.item_at(at).map_or("", |clip| clip.name.as_str())).collect()
 }
 
+fn aspect_ratio(width: u32, height: u32) -> String {
+    fn gcd(mut a: u32, mut b: u32) -> u32 {
+        while b != 0 {
+            (a, b) = (b, a % b);
+        }
+        a.max(1)
+    }
+    let divisor = gcd(width, height);
+    format!("{}:{}", width / divisor, height / divisor)
+}
+
+/// Project-level details shown when the Properties inspector has no selected item or active sequence.
+/// Values come from the current Session/Project model; absent paths are never guessed.
+fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) -> bool {
+    let project = &app.session.project;
+    let ingest = &project.settings.ingest;
+
+    Text::new(project.name.clone()).elide(Elide::End).automation_key("info.project.name").show(ui);
+    line(ui, tl!("Location"), app.session.path.clone().unwrap_or_else(|| tl!("Not saved yet").into()));
+    let status = if app.session.path.is_none() {
+        tl!("Not saved")
+    } else if app.session.revision == app.session.saved_revision {
+        tl!("Saved")
+    } else {
+        tl!("Unsaved changes")
+    };
+    line(ui, tl!("Status"), status.into());
+    line(ui, tl!("Renderer"), project.settings.renderer.clone());
+
+    let media_handling = if !ingest.enabled {
+        tl!("Original media (ingest disabled)")
+    } else {
+        match ingest.action {
+            filmcraft_project::IngestAction::Copy => tl!("Copy media"),
+            filmcraft_project::IngestAction::Transcode => tl!("Transcode media"),
+            filmcraft_project::IngestAction::CreateProxies => tl!("Create proxies"),
+            filmcraft_project::IngestAction::CopyAndCreateProxies => tl!("Copy media and create proxies"),
+        }
+    };
+    line(ui, tl!("Media import"), media_handling.into());
+    line(ui, tl!("Display Format"), project.settings.video_display.label().into());
+    line(ui, tl!("Audio Display"), if project.settings.audio_display_samples { tl!("Audio Samples") } else { tl!("Milliseconds") }.into());
+    line(ui, tl!("Capture Format"), project.settings.capture_format.clone());
+    let safe_area = |(horizontal, vertical): (f64, f64)| format!("{horizontal:.0}% {} · {vertical:.0}% {}", tl!("horizontal"), tl!("vertical"));
+    line(ui, tl!("Title Safe Area"), safe_area(project.settings.title_safe));
+    line(ui, tl!("Action Safe Area"), safe_area(project.settings.action_safe));
+
+    let scratch = filmcraft_engine::project_tools::scratch_paths(&app.session);
+    for (key, label) in
+        [("captured", "Captured and Generated"), ("videoPreviews", "Video Previews"), ("audioPreviews", "Audio Previews"), ("autoSave", "Project Auto Save")]
+    {
+        let path = scratch[key]["path"].as_str().unwrap_or_default().to_owned();
+        line(ui, crate::i18n::t(label).to_owned(), path);
+    }
+
+    if ingest.enabled {
+        let destination = ingest.destination.clone().unwrap_or_else(|| tl!("Default media-relative destination").into());
+        line(ui, tl!("Destination"), destination);
+        if !ingest.preset.is_empty() {
+            line(ui, tl!("Ingest preset"), ingest.preset.clone());
+        }
+    }
+
+    let modify = ui
+        .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| Button::new(tl!("Modify")).automation_key("info.project.modify").show(ui).clicked())
+        .inner;
+    modify
+}
+
 /// Shows the selected item's metadata, sequence and UI statistics.
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let target = super::metadata::target(app);
@@ -28,6 +98,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     let media = target.and_then(|id| app.session.project.resolve_media(id)).map(|(_, media, _)| media);
     let rate = target.map(|id| app.session.project.item_rate(id)).unwrap_or_default();
     let sequence = app.session.active_sequence();
+    let mut open_project_settings = false;
     Stack::new().fill().pad(Pad::Regular).scroll(Scroll::vertical()).show(ui, |ui, _| {
         // One group holds every block, so their captions share one column, and the values stand in a column of their
         // own apart from the names, as a property list's. Production's captions stood back from the values in a quieter
@@ -39,7 +110,13 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                 overrides.values.set(CaptionInk::Faint);
             },
             |ui| {
-                FieldGroup::new(tl!("Info")).gap(Gap::Row).show(ui, |ui, _| {
+                let project_only = item.is_none() && sequence.is_none();
+                let heading = if project_only { tl!("Details") } else { tl!("Info") };
+                FieldGroup::new(heading).gap(Gap::Row).show(ui, |ui, _| {
+                    if project_only {
+                        open_project_settings |= project_details(app, ui);
+                        Text::new(tl!("No sequence is open")).shade(craft::ui::display::Shade::Faint).show(ui);
+                    }
                     // These optional captions share the track rows' label column. Its width
                     // can change even when the playhead and all track names stay put.
                     let (mut has_video, mut has_dolby, mut has_audio) = (false, false, false);
@@ -93,6 +170,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
                                 seq.settings.sample_rate
                             ),
                         );
+                        line(ui, tl!("Aspect Ratio"), aspect_ratio(seq.settings.width, seq.settings.height));
                         let at = app.session.playhead();
                         line(ui, tl!("Playhead"), format_time(at, seq.settings.frame_rate, seq.settings.drop_frame, seq.settings.display, 48000));
                         // Keep the timecode and performance counters live. Replay only unchanged track rows.
@@ -117,4 +195,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             },
         );
     });
+    if open_project_settings {
+        let ctx = ui.ctx().clone();
+        if let Err(error) = crate::panels::project_settings::open(app, &ctx, "file.projectSettings.general") {
+            app.ui.status = error;
+        }
+    }
 }
