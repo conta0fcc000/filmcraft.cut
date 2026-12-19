@@ -2,8 +2,8 @@
 //! Each category still selects FilmCraft's existing native panel; no editing engine is duplicated.
 
 use craft::behavior::IconId;
-use craft::theme::TypeRole;
-use craft::ui::buttons::{Arrangement, Button, ToggleButton};
+use craft::theme::{TypeRole, Variant};
+use craft::ui::buttons::{ActiveLook, Arrangement, Button, ToggleButton};
 use craft::ui::contract::{Bind, Props as _, Show as _};
 use craft::ui::primitives::IconSpec;
 
@@ -219,6 +219,8 @@ pub(crate) fn show_header(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Pane
                     .icon(IconSpec::svg(IconId::new(category.icon())))
                     .arrangement(Arrangement::Stacked)
                     .role(TypeRole::Caption)
+                    .variant(Variant::GHOST)
+                    .active_look(ActiveLook::Ink)
                     .automation_key(format!("creator.category.{}", category.key()));
                 if button.show(ui).edit.response.clicked() {
                     chosen = Some(category);
