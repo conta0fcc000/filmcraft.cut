@@ -65,8 +65,7 @@ const COMPACT_PROGRAM_HIDDEN: [&str; 10] = [
 /// The transport bar settings with the buttons in `hidden` hidden.
 pub(crate) fn settings(hidden: &[String], which: Which) -> TransportBarSettings {
     let mut hidden = hidden.to_vec();
-    let still_default = hidden.len() == LEGACY_DEFAULT_HIDDEN.len()
-        && LEGACY_DEFAULT_HIDDEN.iter().all(|id| hidden.iter().any(|saved| saved == id));
+    let still_default = hidden.len() == LEGACY_DEFAULT_HIDDEN.len() && LEGACY_DEFAULT_HIDDEN.iter().all(|id| hidden.iter().any(|saved| saved == id));
     if which == Which::Program && still_default {
         for id in COMPACT_PROGRAM_HIDDEN {
             if !hidden.iter().any(|saved| saved == id) {
