@@ -198,7 +198,7 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
         .show(&mut nav, |ui| {
             ui.horizontal(|ui| {
                 for category in CreatorCategory::ALL {
-                    let title = format!("{}\\n{}", category.glyph(), category.label());
+                    let title = format!("{}\n{}", category.glyph(), category.label());
                     let button = egui::Button::new(egui::RichText::new(title).size(9.5)).selected(active == category);
                     if ui.add_sized(vec2(BUTTON_WIDTH, BUTTON_HEIGHT), button).on_hover_text(category.label()).clicked() {
                         chosen = Some(category);
