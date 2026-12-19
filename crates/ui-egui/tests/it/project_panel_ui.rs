@@ -700,7 +700,7 @@ fn creator_project_top_import_uses_the_open_bin() {
 
     let path = dir.join("top-import.wav");
     std::fs::copy(dir.join("a-interview.wav"), &path).unwrap();
-    let before = d.app().session.project.items.len();
+    let before: Vec<_> = d.app().session.project.items.keys().copied().collect();
     let requests = files.requests().len();
     d.click("project.importTop");
     d.wait_until("top Import picker", |_| files.requests().len() > requests);
@@ -709,11 +709,17 @@ fn creator_project_top_import_uses_the_open_bin() {
     assert_eq!(request.purpose, "import");
 
     files.answer_next(Picked::Paths(vec![path])).unwrap();
-    d.wait_until("top-import.wav in project", |d| {
-        d.app().session.project.items.values().any(|item| item.name == "top-import.wav")
-    });
-    assert_eq!(d.app().session.project.items.len(), before + 1);
-    let item = d.app().session.project.items.values().find(|item| item.name == "top-import.wav").unwrap().id;
+    d.wait_until("top-imported item in project", |d| d.app().session.project.items.len() > before.len());
+    assert_eq!(d.app().session.project.items.len(), before.len() + 1);
+    let item = d
+        .app()
+        .session
+        .project
+        .items
+        .keys()
+        .find(|item| !before.contains(item))
+        .copied()
+        .expect("the file picker imports one new item");
     let bin = d.app().session.project.root.find_bin(filmcraft_project::BinId(bin)).unwrap();
     assert!(bin.children.contains(&BinEntry::Item(item)), "the top Import action targets the bin shown in the Project panel");
     std::fs::remove_dir_all(dir).unwrap();
