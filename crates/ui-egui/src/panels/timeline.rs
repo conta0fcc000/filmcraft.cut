@@ -322,8 +322,10 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
                     .toolbar_lead(move |ui: &mut egui::Ui| {
                         let add_tracks = toolbar::add_tracks(ui, can_add_tracks);
                         toolbar::separator(ui);
-                        let (picker, _selected, last_used) = toolbar::tool_picker(shared, ui);
-                        *picker_last_used_ref.borrow_mut() = last_used;
+                        let (picker, last_used) = toolbar::tool_picker(shared, ui);
+                        if let Some(last_used) = last_used {
+                            *picker_last_used_ref.borrow_mut() = Some(last_used);
+                        }
                         let selection = toolbar::quick_tool(ui, Tool::Selection, selected_tool == Tool::Selection);
                         let razor = toolbar::quick_tool(ui, Tool::Razor, selected_tool == Tool::Razor);
                         let hand = toolbar::quick_tool(ui, Tool::Hand, selected_tool == Tool::Hand);
