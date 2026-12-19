@@ -535,6 +535,32 @@ fn empty_project_properties_show_the_real_project_details() {
 }
 
 #[test]
+fn saved_project_details_show_the_stored_path_and_ingest_configuration() {
+    let mut session = Session::default();
+    session.path = Some("C:/Projects/Example.fcproj".into());
+    let settings = &mut Arc::make_mut(&mut session.project).settings;
+    settings.ingest.enabled = true;
+    settings.ingest.action = filmcraft_project::IngestAction::CopyAndCreateProxies;
+    settings.ingest.destination = Some("D:/Media".into());
+    settings.ingest.preset = "proxy-h264".into();
+
+    let mut d = Driver::with(session);
+    d.frames(4);
+
+    let row_value = |d: &mut Driver, label: &str| {
+        d.harness
+            .query_all_by_label(label)
+            .find_map(|node| node.value())
+            .unwrap_or_else(|| panic!("Project Details should show the {label} row"))
+    };
+    assert_eq!(row_value(&mut d, "Location"), "C:/Projects/Example.fcproj");
+    assert_eq!(row_value(&mut d, "Status"), "Saved");
+    assert_eq!(row_value(&mut d, "Media import"), "Copy media and create proxies");
+    assert_eq!(row_value(&mut d, "Destination"), "D:/Media");
+    assert_eq!(row_value(&mut d, "Ingest preset"), "proxy-h264");
+}
+
+#[test]
 fn info_tracks_follow_cuts_and_renames_while_the_live_readouts_change() {
     let mut d = Driver::demo();
     let (first, second, cut, audio) = {
