@@ -230,8 +230,8 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
         if let Some(sequence) = app.session.active_sequence() {
             let display_width = filmcraft_project::conformed_size((sequence.settings.width, sequence.settings.height), sequence.settings.par, (1, 1))
                 .0
-            .round()
-            .clamp(1.0, f64::from(u32::MAX)) as u32;
+                .round()
+                .clamp(1.0, f64::from(u32::MAX)) as u32;
             let (mut a, mut b) = (display_width, sequence.settings.height.max(1));
             while b != 0 {
                 (a, b) = (b, a % b);
