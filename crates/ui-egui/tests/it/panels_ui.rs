@@ -1201,21 +1201,21 @@ fn full_screen_on_monitor_reopens_a_closed_monitor() {
     assert_eq!(d.app().ui.dock.floating.len(), 1, "the reopened Program monitor floats");
     d.ok("ui.menu.invoke", json!({"id": "view.restoreProgramMonitor"}));
     assert!(d.app().ui.dock.floating.is_empty(), "Restore docks the reopened monitor again");
-    assert_eq!(d.app().ui.dock, startup, "Restore puts the reopened monitor back top-right");
+    assert_eq!(d.app().ui.dock, startup, "Restore returns the reopened monitor to this workspace's startup layout");
     list_displays(None);
 }
 
 #[test]
-fn restore_program_monitor_returns_the_preview_top_right_like_startup() {
-    // Restore Program Monitor means the startup position (top right, beside the Source monitor),
-    // not whichever spot Full Screen on Monitor happened to float the preview from.
+fn restore_program_monitor_returns_the_preview_to_its_workspace_startup_slot() {
+    // Restore Program Monitor means the workspace's default dock slot, not whichever spot
+    // Full Screen on Monitor happened to float the preview from.
     let mut d = Driver::demo();
     let startup = d.app().ui.dock.clone();
     // Closed: the View menu item brings it back at the startup position.
     d.ok("ui.panel.close", json!({"panel": "Program"}));
     let r = d.ok("ui.menu.invoke", json!({"id": "view.restoreProgramMonitor"}));
     assert_eq!(r["restored"], "Program");
-    assert_eq!(d.app().ui.dock, startup, "a closed preview comes back top-right");
+    assert_eq!(d.app().ui.dock, startup, "a closed preview returns to its workspace startup layout");
     // Docked elsewhere: it moves back instead of staying at the bottom left.
     d.ok(
         "ui.menu.invoke",
@@ -1223,7 +1223,7 @@ fn restore_program_monitor_returns_the_preview_top_right_like_startup() {
     );
     assert_ne!(d.app().ui.dock, startup, "the preview moves away from the startup position");
     d.ok("ui.menu.invoke", json!({"id": "view.restoreProgramMonitor"}));
-    assert_eq!(d.app().ui.dock, startup, "a docked preview moves back top-right");
+    assert_eq!(d.app().ui.dock, startup, "a docked preview returns to its workspace startup layout");
 }
 
 #[test]
