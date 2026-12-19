@@ -24,7 +24,7 @@ use craft::ui::patterns::form_dialogs::FormLook;
 use craft::ui::patterns::form_dialogs::{GuideOrientationChoice, OrientationControl, OrientationOrder};
 use craft::ui::patterns::panels::InspectorEmptyLook;
 use craft::ui::rails::FlyoutReleaseAway;
-use craft::ui::runtime::env::{RootEnv, SignSpacing, SystemState, system_appearance};
+use craft::ui::runtime::env::{RootEnv, SignSpacing, SystemState};
 use craft::ui::runtime::focus::DialogFocus;
 use craft::ui::sections::{DialogButtonLook, DialogFooterLook, SectionHeaderLook};
 use craft::ui::style::{HandleHover, InlineHover, ModalBackdrop};

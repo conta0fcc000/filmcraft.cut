@@ -272,6 +272,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
     let palette = label_palette(app);
     let render_bar = render_bar(app, seq_id);
     let storage = model::Storage::new(app, seq);
+    let picker_last_used = std::cell::RefCell::new(None);
     let (output, (view, v_scroll, a_scroll)) = {
         let shared: &FilmcraftApp = app;
         let mut model = model::SequenceModel::new(shared, seq, &storage);
@@ -292,7 +293,6 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect) {
         let can_redo = shared.session.is_enabled("edit.redo");
         let nest_on = !shared.session.state.sequences_as_clips;
         let selected_tool = shared.ui.tool;
-        let picker_last_used = std::cell::RefCell::new(None);
         let picker_last_used_ref = &picker_last_used;
         // A sequence with no saved view is fitted when it is first shown.
         let fit = tv.fit_requested;

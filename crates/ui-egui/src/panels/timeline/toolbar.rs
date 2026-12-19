@@ -27,9 +27,9 @@ pub(crate) fn add_tracks(ui: &mut Ui, enabled: bool) -> Response {
 /// The complete grouped tool rail opens from the Timeline toolbar, keeping the Creator workspace free of a permanent
 /// left-hand Tools column. Its commands remain the same native tool commands and flyouts as the standalone panel.
 pub(crate) fn tool_picker(app: &FilmcraftApp, ui: &mut Ui) -> (Response, Option<craft::ui::rails::LastUsed<Tool>>) {
-    let open_id = ui.id().with("timeline.toolPicker.open");
+    let open_id = ui.scope_id().with("timeline.toolPicker.open");
     let mut open = ui.data(|data| data.get_temp::<bool>(open_id)).unwrap_or(false);
-    let icon = IconId::new(app.ui.tool.icon().name().to_owned());
+    let icon = IconId::new(app.ui.tool.icon().name());
     let opener = IconButton::new(IconSpec::svg(icon))
         .label(crate::i18n::t(app.ui.tool.label()).to_owned())
         .tooltip(tl!("Select Timeline Tool"))

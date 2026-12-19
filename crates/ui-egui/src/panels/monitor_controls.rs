@@ -18,7 +18,6 @@ use crate::FilmcraftApp;
 use crate::panels::monitor::Which;
 use crate::panels::monitor_time::StripCtx;
 use crate::panels::monitor_view::{self, ZOOMS};
-use crate::state::PlaybackRes;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum ZoomPick {
