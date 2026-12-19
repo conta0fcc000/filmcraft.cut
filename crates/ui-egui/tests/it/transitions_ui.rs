@@ -887,7 +887,6 @@ fn radial_style_preserves_corner_and_resets_center_and_roundness_independently()
     assert_eq!(params["angle"], json!({"Float":47.0}));
 }
 
-
 /// The Editing creator rail opens the native video-effect and transition catalogues, and
 /// switching categories clears the old search so the new category is not left apparently empty.
 #[test]
@@ -913,3 +912,47 @@ fn editing_creator_navigation_opens_effects_and_transitions_catalogues() {
     assert!(d.find("effects.item.gaussian_blur").is_none(), "the previous category's effect is no longer shown");
 }
 
+#[test]
+fn editing_creator_navigation_opens_captions_filters_and_adjustments() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+
+    // Captions routes to the native Text panel with its Captions tab and style controls.
+    let track = d.exec("captions.newTrack", json!({"format": "Subtitle"}))["track"]
+        .as_u64()
+        .expect("the native caption track was created");
+    d.click("creator.category.captions");
+    d.frames(4);
+    assert!(d.find("text.captions.search").is_some(), "Captions opens its searchable native list");
+    assert!(d.find("text.captions.track").is_some(), "the native caption-track picker is present");
+    assert!(d.find("text.captions.style.font").is_some(), "caption style controls are available");
+    assert!(
+        d.exec("captions.list", json!({}))["tracks"].as_array().unwrap().iter().any(|row| row["id"] == track),
+        "the created track remains in the editing project"
+    );
+
+    // Filters opens the real Lumetri preset catalogue, not a placeholder panel.
+    d.click("creator.category.filters");
+    d.frames(4);
+    assert!(d.find("effects.folder.Lumetri Presets").is_some(), "Filters opens the native Color Grading Presets folder");
+    assert!(d.find("effects.folder.Lumetri Presets/Cinematic").is_some(), "the Cinematic filter group is open");
+    assert!(
+        d.find("effects.lumetriPreset.Teal Shadows, Warm Skin").is_some(),
+        "the built-in Lumetri preset is available"
+    );
+
+    // Adjustments opens Lumetri Color for the selected clip and exposes its real controls.
+    let sequence = d.exec("sequence.inspect", json!({}));
+    let clip = sequence["video"][0]["items"][0]["clip"]
+        .as_u64()
+        .expect("the demo contains a video clip");
+    d.exec("timeline.select", json!({"clips": [clip]}));
+    d.click("creator.category.adjustments");
+    d.frames(4);
+    assert!(d.find("lumetri.add").is_some(), "Adjustments opens the native Lumetri panel for the selected clip");
+    d.click("lumetri.add");
+    d.frames(4);
+    assert!(d.find("lumetri.enabled").is_some(), "Color Grading can be enabled on the clip");
+    assert!(d.find("lumetri.param.exposure").is_some(), "the real Exposure adjustment is available");
+}
