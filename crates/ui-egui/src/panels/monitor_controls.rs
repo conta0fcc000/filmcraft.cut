@@ -222,28 +222,29 @@ fn choices(app: &mut FilmcraftApp, ui: &mut egui::Ui, which: Which, source_drag:
             ZoomPick::Other => {}
         }
     }
-    // Keep the most common monitor action visible instead of hiding Fit inside the zoom picker.
-    if Button::new(tl!("Fit")).variant(Variant::GHOST).automation_key(format!("{prefix}.zoom.fitQuick")).show(ui).clicked() {
-        dispatch(app, ui.ctx(), which, "magnification.fit");
-    }
     if source_drag {
         super::source_drag::buttons(app, ui);
     }
-    let view = monitor_view::view(app, which);
-    let resolution = view.res;
-    let use_gpu = monitor_view::uses_gpu_compositor(app, which, view);
-    let entries: Vec<_> = PlaybackRes::ALL.into_iter().map(|r| Entry::new(r, monitor_view::resolution_choice_label(r, use_gpu).to_string())).collect();
-    if let Some(pick) = Select::new(tl!("Select Playback Resolution"), Bind::given(resolution), &entries)
-        .automation_key(format!("{prefix}.resolution"))
-        .show(ui)
-        .value()
-        .copied()
-        && let Some((key, _)) = monitor_view::RES_NAMES.iter().find(|(_, resolution)| *resolution == pick)
-    {
-        dispatch(app, ui.ctx(), which, &format!("playbackRes.{key}"));
-    }
     settings(app, ui, which);
     if which == Which::Program {
+        if let Some(sequence) = app.session.active_sequence() {
+            let display_width = filmcraft_project::conformed_size(
+                (sequence.settings.width, sequence.settings.height),
+                sequence.settings.par,
+                (1, 1),
+            )
+            .0
+            .round()
+            .clamp(1.0, f64::from(u32::MAX)) as u32;
+            let (mut a, mut b) = (display_width, sequence.settings.height.max(1));
+            while b != 0 {
+                (a, b) = (b, a % b);
+            }
+            let ratio = format!("{}:{}", display_width / a.max(1), sequence.settings.height.max(1) / a.max(1));
+            if Button::new(ratio).variant(Variant::GHOST).automation_key("program.aspectRatio").show(ui).clicked() {
+                crate::panels::sequence_settings::open(app, ui.ctx());
+            }
+        }
         let fullscreen = IconButton::new(IconId::new("maximize_2")).label(tl!("Full Screen Program Monitor")).automation_key("program.fullScreen").show(ui);
         if fullscreen.response.clicked()
             && let Err(error) = crate::menus::invoke(app, ui.ctx(), "view.fullScreenProgram", json!({}))

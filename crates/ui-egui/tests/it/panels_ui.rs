@@ -552,6 +552,18 @@ fn info_follows_the_timeline_item_and_keeps_sequence_information() {
 }
 
 #[test]
+fn program_monitor_controls_keep_fit_ratio_and_fullscreen_without_duplicate_options() {
+    let mut d = Driver::demo();
+    d.frames(4);
+
+    assert!(d.has("program.zoom"), "the zoom selector includes Fit and magnification levels");
+    assert!(d.has("program.aspectRatio"), "the active sequence ratio opens Sequence Settings");
+    assert!(d.has("program.fullScreen"), "the Program monitor keeps its full-screen action");
+    assert!(!d.has("program.zoom.fitQuick"), "Fit is not repeated beside the zoom selector");
+    assert!(!d.has("program.resolution"), "playback resolution remains available in the Settings menu");
+}
+
+#[test]
 fn empty_project_properties_show_the_real_project_details() {
     let mut d = Driver::with(Session::default());
     d.frames(4);
