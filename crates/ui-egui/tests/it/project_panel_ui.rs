@@ -687,6 +687,39 @@ fn scripted_driver(session: Session) -> (Driver, std::sync::Arc<craft::host::Scr
 }
 
 #[test]
+fn creator_project_top_import_uses_the_open_bin() {
+    use craft::host::{Files, PickKind, Picked};
+
+    let dir = media_dir("creator-top-import");
+    let (mut d, files) = scripted_driver(demo_session());
+    assert!(d.has("project.importTop"), "Editing's Project panel exposes Import above the media list");
+
+    let bin = d.exec("file.newBin", json!({"name": "Top Import"}))["bin"].as_u64().unwrap();
+    d.ok("ui.menu.invoke", json!({"id": "projectPanel.openBin", "params": {"bin": bin, "how": "inPlace"}}));
+    d.frames(3);
+
+    let path = dir.join("top-import.wav");
+    std::fs::copy(dir.join("a-interview.wav"), &path).unwrap();
+    let before = d.app().session.project.items.len();
+    let requests = files.requests().len();
+    d.click("project.importTop");
+    d.wait_until("top Import picker", |_| files.requests().len() > requests);
+    let request = files.requests().last().cloned().unwrap();
+    assert_eq!(request.kind, PickKind::OpenMany);
+    assert_eq!(request.purpose, "import");
+
+    files.answer_next(Picked::Paths(vec![path])).unwrap();
+    d.wait_until("top-import.wav in project", |d| {
+        d.app().session.project.items.values().any(|item| item.name == "top-import.wav")
+    });
+    assert_eq!(d.app().session.project.items.len(), before + 1);
+    let item = d.app().session.project.items.values().find(|item| item.name == "top-import.wav").unwrap().id;
+    let bin = d.app().session.project.root.find_bin(filmcraft_project::BinId(bin)).unwrap();
+    assert!(bin.children.contains(&BinEntry::Item(item)), "the top Import action targets the bin shown in the Project panel");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn file_dialog_import_uses_shown_bin_unless_explicit() {
     use craft::host::{Files, PickKind, Picked};
     let dir = media_dir("import-bin");
