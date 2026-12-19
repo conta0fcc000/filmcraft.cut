@@ -348,6 +348,26 @@ mod tests {
     use CreatorCategory::*;
 
     #[test]
+    fn audio_category_uses_the_real_audio_file_filter_and_keeps_sound_tools_available() {
+        let ctx = egui::Context::default();
+        crate::framework::install_headless(&ctx);
+        let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
+
+        choose_category(&mut app, &ctx, Audio);
+        assert_eq!(app.ui.creator_category, Audio);
+        assert_eq!(app.session.prefs.media_browser.file_types, "audio");
+        assert!(app.ui.dock.contains(&PanelKind::MediaBrowser));
+        assert_eq!(category_for_panel(&app, PanelKind::MediaBrowser), Some(Audio));
+
+        app.show_panel(PanelKind::EssentialSound);
+        assert_eq!(category_for_panel(&app, PanelKind::EssentialSound), Some(Audio));
+
+        choose_category(&mut app, &ctx, Media);
+        assert_eq!(app.session.prefs.media_browser.file_types, "all");
+        assert!(app.ui.dock.contains(&PanelKind::Project));
+    }
+
+    #[test]
     fn every_creator_category_routes_to_an_existing_native_panel() {
         for category in CreatorCategory::ALL {
             assert!(PanelKind::ALL.contains(&category.panel()), "{category:?}");
