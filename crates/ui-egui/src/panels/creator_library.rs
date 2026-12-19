@@ -149,6 +149,9 @@ fn set_media_file_types(app: &mut FilmcraftApp, ctx: &egui::Context, file_types:
 fn choose_category(app: &mut FilmcraftApp, ctx: &egui::Context, category: CreatorCategory) {
     use CreatorCategory::*;
 
+    if app.ui.creator_category != category {
+        app.ui.gfx_templates.selected = None;
+    }
     app.ui.creator_category = category;
     match category {
         Media => {

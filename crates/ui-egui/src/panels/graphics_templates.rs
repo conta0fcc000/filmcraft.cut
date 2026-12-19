@@ -176,6 +176,8 @@ pub fn essential_graphics(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect)
 }
 
 fn browse(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+    let previous_category = app.ui.gfx_templates.category.clone();
+    let previous_filter = app.ui.gfx_templates.browser.filter.clone();
     let (revision, library) = graphic_templates::shared_library(&mut app.session);
     let mut categories: Vec<String> = library.iter().map(|entry| entry.template.category.clone()).collect();
     categories.sort();
@@ -224,6 +226,9 @@ fn browse(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             PresetEvent::Selection(SelectionChange::Clear) => app.ui.gfx_templates.selected = None,
             _ => {}
         }
+    }
+    if app.ui.gfx_templates.category != previous_category || app.ui.gfx_templates.browser.filter != previous_filter {
+        app.ui.gfx_templates.selected = None;
     }
     let selected = app.ui.gfx_templates.selected.clone();
     let selected_entry = selected.as_ref().and_then(|id| library.iter().find(|entry| entry.template.id == *id));
