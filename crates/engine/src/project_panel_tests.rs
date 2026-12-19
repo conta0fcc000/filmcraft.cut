@@ -37,6 +37,7 @@ fn names(rows: &Value) -> Vec<String> {
 fn view_settings_are_preferences() {
     let mut s = demo();
     assert_eq!(s.prefs.project_panel.view.mode, ViewMode::Icon);
+    assert!(!s.prefs.project_panel.preview_area, "the selected-item preview stays opt-in; the Program monitor remains the main preview surface");
     let r = s.execute("project.view.set", json!({"view": "list", "fontSize": "large", "previewArea": true, "iconSize": 1000, "hoverScrub": false})).unwrap();
     assert_eq!(r["view"]["mode"], "list");
     let pp = &s.prefs.project_panel;
