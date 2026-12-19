@@ -601,18 +601,20 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
     fn group_header(&mut self, members: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         let Some(shown) = members.get(active).copied() else { return };
 
-        let creator_panel = members.iter().copied().find(|panel| panels::creator_library::is_library_panel(self.app, *panel));
-        if let Some(creator_panel) = creator_panel {
-            let header_panel = if panels::creator_library::is_library_panel(self.app, shown) { shown } else { creator_panel };
-            panels::creator_library::show_header(self.app, ui, header_panel);
-            let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
-            for panel in other_panels {
-                self.show_panel_selector(ui, panel, panel == shown);
-            }
-        } else {
-            let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| *panel != shown).collect();
-            for panel in other_panels {
-                self.show_panel_selector(ui, panel, false);
+        if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
+            let creator_panel = members.iter().copied().find(|panel| panels::creator_library::is_library_panel(self.app, *panel));
+            if let Some(creator_panel) = creator_panel {
+                let header_panel = if panels::creator_library::is_library_panel(self.app, shown) { shown } else { creator_panel };
+                panels::creator_library::show_header(self.app, ui, header_panel);
+                let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
+                for panel in other_panels {
+                    self.show_panel_selector(ui, panel, panel == shown);
+                }
+            } else {
+                let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| *panel != shown).collect();
+                for panel in other_panels {
+                    self.show_panel_selector(ui, panel, false);
+                }
             }
         }
 

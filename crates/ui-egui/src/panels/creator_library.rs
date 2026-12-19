@@ -274,10 +274,7 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
     let mut rail = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("creator-project-side-rail"));
     rail.set_clip_rect(rect.intersect(ui.clip_rect()));
     rail.painter().rect_filled(rect, egui::CornerRadius::ZERO, ui.visuals().extreme_bg_color);
-    rail.painter().line_segment(
-        [rect.right_top(), rect.right_bottom()],
-        ui.visuals().widgets.noninteractive.bg_stroke,
-    );
+    rail.painter().line_segment([rect.right_top(), rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
     let width = (rect.width() - 12.0).max(64.0);
     rail.vertical(|ui| {
@@ -321,10 +318,7 @@ fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     let mut rail = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("creator-audio-side-rail"));
     rail.set_clip_rect(rect.intersect(ui.clip_rect()));
     rail.painter().rect_filled(rect, egui::CornerRadius::ZERO, ui.visuals().extreme_bg_color);
-    rail.painter().line_segment(
-        [rect.right_top(), rect.right_bottom()],
-        ui.visuals().widgets.noninteractive.bg_stroke,
-    );
+    rail.painter().line_segment([rect.right_top(), rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
     let width = (rect.width() - 12.0).max(64.0);
     rail.vertical(|ui| {
