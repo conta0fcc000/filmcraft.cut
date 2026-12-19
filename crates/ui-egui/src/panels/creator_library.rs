@@ -209,22 +209,22 @@ pub(crate) fn show_header(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Pane
     let active = app.ui.creator_category;
     let mut chosen = None;
     egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(32.0).show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.spacing_mut().item_spacing.x = 1.0;
-                for category in CreatorCategory::ALL {
-                    let label = format!("{} {}", category.glyph(), category.label());
-                    if ToggleButton::new(label, Bind::given(active == category))
-                        .automation_key(format!("creator.category.{}", category.key()))
-                        .show(ui)
-                        .edit
-                        .response
-                        .clicked()
-                    {
-                        chosen = Some(category);
-                    }
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 1.0;
+            for category in CreatorCategory::ALL {
+                let label = format!("{} {}", category.glyph(), category.label());
+                if ToggleButton::new(label, Bind::given(active == category))
+                    .automation_key(format!("creator.category.{}", category.key()))
+                    .show(ui)
+                    .edit
+                    .response
+                    .clicked()
+                {
+                    chosen = Some(category);
                 }
-            });
+            }
         });
+    });
 
     if let Some(category) = chosen {
         let ctx = ui.ctx().clone();
