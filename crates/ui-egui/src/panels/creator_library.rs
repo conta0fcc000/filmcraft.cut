@@ -2,7 +2,8 @@
 //! Each category still selects FilmCraft's existing native panel; no editing engine is duplicated.
 
 use craft::behavior::IconId;
-use craft::theme::{TypeRole, Variant};
+use craft::theme::{ControlSize, TypeRole, Variant};
+use craft::ui::docking::DockSizes;
 use craft::ui::buttons::{ActiveLook, Arrangement, Button, ToggleButton};
 use craft::ui::contract::{Bind, Props as _, Show as _};
 use craft::ui::primitives::IconSpec;
@@ -211,11 +212,12 @@ pub(crate) fn show_header(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Pane
 
     let active = app.ui.creator_category;
     let mut chosen = None;
-    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(42.0).show(ui, |ui| {
+    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(DockSizes::of_scope(ui).strip).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 1.0;
             for category in CreatorCategory::ALL {
                 let button = ToggleButton::new(category.label(), Bind::given(active == category))
+                    .size(ControlSize::Sm)
                     .icon(IconSpec::svg(IconId::new(category.icon())))
                     .arrangement(Arrangement::Stacked)
                     .role(TypeRole::Caption)

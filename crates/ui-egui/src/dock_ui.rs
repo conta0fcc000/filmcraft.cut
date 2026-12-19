@@ -601,8 +601,8 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
     fn group_header(&mut self, members: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         let Some(shown) = members.get(active).copied() else { return };
         if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
-            // Keep monitor, inspector and Timeline group headers aligned with the stacked creator-category strip.
-            ui.set_min_height(42.0);
+            // Match the header row reserved by the dock style; do not grow into the panel body.
+            ui.set_min_height(DockSizes::of_scope(ui).strip);
         }
 
         if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
