@@ -517,6 +517,24 @@ fn info_follows_the_timeline_item_and_keeps_sequence_information() {
 }
 
 #[test]
+fn empty_project_properties_show_the_real_project_details() {
+    let mut d = Driver::with(Session::default());
+    d.frames(4);
+
+    assert_eq!(d.label("info.project.name"), "Untitled");
+    let row_value = |d: &mut Driver, label: &str| {
+        d.harness
+            .query_all_by_label(label)
+            .find_map(|node| node.value())
+            .unwrap_or_else(|| panic!("Project Details should show the {label} row"))
+    };
+    assert_eq!(row_value(&mut d, "Location"), "Not saved yet");
+    assert_eq!(row_value(&mut d, "Status"), "Not saved");
+    assert_eq!(row_value(&mut d, "Media import"), "Original media (ingest disabled)");
+    assert!(d.harness.query_all_by_label("No sequence is open").next().is_some());
+}
+
+#[test]
 fn info_tracks_follow_cuts_and_renames_while_the_live_readouts_change() {
     let mut d = Driver::demo();
     let (first, second, cut, audio) = {
