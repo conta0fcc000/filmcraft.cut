@@ -27,7 +27,7 @@ fn compact_menu_bar(app: &FilmcraftApp) -> Tracked<MenuBar> {
         .map(|menu| {
             Node::submenu(menu.title.clone(), menu.children.clone())
                 .english(menu.english.clone().unwrap_or_else(|| menu.title.clone()))
-                .key(menu.key.clone().unwrap_or_else(|| format!("menu.{}", menu.title)))
+                .keyed(menu.key.clone().unwrap_or_else(|| format!("menu.{}", menu.title)))
         })
         .collect();
     let mut menu = Menu::new(tl!("Menu"), children).english("Menu");

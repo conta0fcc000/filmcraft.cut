@@ -29,7 +29,8 @@ pub(crate) fn add_tracks(ui: &mut Ui, enabled: bool) -> Response {
 pub(crate) fn tool_picker(app: &FilmcraftApp, ui: &mut Ui) -> (Response, Option<craft::ui::rails::LastUsed<Tool>>) {
     let open_id = ui.scope_id().with("timeline.toolPicker.open");
     let mut open = ui.data(|data| data.get_temp::<bool>(open_id)).unwrap_or(false);
-    let icon = IconId::new(app.ui.tool.icon().name());
+    let tool_icon = app.ui.tool.icon();
+    let icon = IconId::new(tool_icon.name());
     let opener = IconButton::new(IconSpec::svg(icon))
         .label(crate::i18n::t(app.ui.tool.label()).to_owned())
         .tooltip(tl!("Select Timeline Tool"))
