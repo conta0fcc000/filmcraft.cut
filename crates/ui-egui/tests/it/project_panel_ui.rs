@@ -718,6 +718,58 @@ fn creator_project_top_import_uses_the_open_bin() {
 }
 
 #[test]
+fn creator_media_side_rail_import_uses_the_open_project_bin() {
+    use craft::host::{Files, PickKind, Picked};
+
+    let dir = media_dir("creator-rail-import");
+    let (mut d, files) = scripted_driver(demo_session());
+    assert!(d.has("creator.import"), "the Media side rail exposes its Import action");
+
+    let bin = d.exec("file.newBin", json!({"name": "Rail Import"}))["bin"].as_u64().unwrap();
+    d.ok("ui.menu.invoke", json!({"id": "projectPanel.openBin", "params": {"bin": bin, "how": "inPlace"}}));
+    d.frames(3);
+
+    let path = dir.join("rail-import.wav");
+    std::fs::copy(dir.join("a-interview.wav"), &path).unwrap();
+    let before: Vec<_> = d.app().session.project.items.keys().copied().collect();
+    let requests = files.requests().len();
+    d.click("creator.import");
+    d.wait_until("creator side-rail Import picker", |_| files.requests().len() > requests);
+    let request = files.requests().last().cloned().unwrap();
+    assert_eq!(request.kind, PickKind::OpenMany);
+    assert_eq!(request.purpose, "import");
+
+    files.answer_next(Picked::Paths(vec![path])).unwrap();
+    d.wait_until("creator side-rail imported item", |d| d.app().session.project.items.len() > before.len());
+    let item = d.app().session.project.items.keys().find(|item| !before.contains(item)).copied().expect("the picker imports one new item");
+    let bin = d.app().session.project.root.find_bin(filmcraft_project::BinId(bin)).unwrap();
+    assert!(bin.children.contains(&BinEntry::Item(item)), "the Media side-rail Import targets the bin shown in Project");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn creator_audio_category_filters_browser_and_media_restores_supported_files() {
+    let dir = media_dir("creator-audio-filter");
+    std::fs::write(dir.join("b-roll.mp4"), b"listed by extension; no decoding is needed for this filter test").unwrap();
+    let path = dir.to_string_lossy().to_string();
+    let (mut d, _) = scripted_driver(demo_session());
+
+    d.click("creator.category.audio");
+    assert_eq!(d.app().session.prefs.media_browser.file_types, "audio");
+    d.exec("mediaBrowser.navigate", json!({"path": path}));
+    d.wait_for("mediaBrowser.entry.a-interview.wav");
+    assert!(!d.has("mediaBrowser.entry.b-roll.mp4"), "Audio shows audio files, not video");
+
+    d.click("creator.category.media");
+    assert_eq!(d.app().session.prefs.media_browser.file_types, "all");
+    d.click("creator.media.mediaBrowser");
+    d.wait_for("mediaBrowser.entry.b-roll.mp4");
+    assert!(d.has("mediaBrowser.entry.a-interview.wav"), "Media restores supported audio files too");
+    assert!(d.has("mediaBrowser.entry.b-roll.mp4"), "Media restores supported video files too");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn file_dialog_import_uses_shown_bin_unless_explicit() {
     use craft::host::{Files, PickKind, Picked};
     let dir = media_dir("import-bin");
