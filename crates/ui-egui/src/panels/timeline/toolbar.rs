@@ -21,27 +21,13 @@ use crate::state::Tool;
 
 /// Opens the existing Add Tracks dialog from the timeline toolbar.
 pub(crate) fn add_tracks(ui: &mut Ui, enabled: bool) -> Response {
-    IconButton::new(IconSpec::svg(IconId::new("plus")))
-        .label(tl!("Add Tracks"))
-        .enabled(enabled)
-        .automation_key("timeline.addTracks")
-        .show(ui)
-        .response
+    IconButton::new(IconSpec::svg(IconId::new("plus"))).label(tl!("Add Tracks")).enabled(enabled).automation_key("timeline.addTracks").show(ui).response
 }
 
 /// Undo and Redo follow the engine's availability state.
 pub(crate) fn history(ui: &mut Ui, undo: bool, enabled: bool) -> Response {
-    let (icon, label, key) = if undo {
-        ("undo", tl!("Undo"), "timeline.undo")
-    } else {
-        ("redo", tl!("Redo"), "timeline.redo")
-    };
-    IconButton::new(IconSpec::svg(IconId::new(icon)))
-        .label(label)
-        .enabled(enabled)
-        .automation_key(key)
-        .show(ui)
-        .response
+    let (icon, label, key) = if undo { ("undo", tl!("Undo"), "timeline.undo") } else { ("redo", tl!("Redo"), "timeline.redo") };
+    IconButton::new(IconSpec::svg(IconId::new(icon))).label(label).enabled(enabled).automation_key(key).show(ui).response
 }
 
 /// A visual separator between track tools and history actions.

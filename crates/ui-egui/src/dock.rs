@@ -998,8 +998,9 @@ pub trait LayoutExt {
     fn is_docked(&self, panel: PanelKind) -> bool;
     /// The shown panel of each frame in layout order, then of each floating window.
     fn visible_panels(&self) -> Vec<PanelKind>;
-    /// Put the Timeline panel back where the workspaces keep it (left of the audio meters) after
-    /// it was closed, so opening a sequence always has somewhere to show it.
+    /// Put the Timeline back in the workspace's intended lower group after it was closed, so
+    /// opening a sequence always has somewhere to show it. Creator Editing keeps Audio Meters as
+    /// a secondary tab; the other workspaces keep the fixed right-hand meter rail.
     fn restore_timeline(&mut self, creator_workspace: bool);
     /// Add a panel as a tab next to `near` (else Project, Program or the first docked panel).
     fn open_near(&mut self, panel: PanelKind, near: PanelKind);
@@ -1344,6 +1345,25 @@ mod tests {
         assert_eq!(persisted.current, "Editing", "the current built-in workspace stays selected");
         assert!(persisted.last.is_none(), "the new built-in Editing layout starts clean after migration");
         assert_eq!(persisted.creator_layout_version, CREATOR_LAYOUT_VERSION);
+    }
+
+    #[test]
+    fn creator_layout_v1_overrides_are_preserved_when_v2_default_layout_arrives() {
+        let prior = workspace("All Panels");
+        let prefs = WorkspacePrefs {
+            saved: vec![SavedWorkspace::new("Editing", &prior).unwrap()],
+            current: "Editing".into(),
+            last: Some(SavedWorkspace::new("Editing", &prior).unwrap()),
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: 1,
+        };
+
+        let migrated = WorkspacePrefs::from_set(&prefs.into_set(&builtin_set()));
+        assert_eq!(saved_docking(&migrated, "Editing"), workspace("Editing"));
+        assert_eq!(saved_docking(&migrated, "Editing (previous saved layout)"), prior);
+        assert_eq!(saved_docking(&migrated, "Editing (previous session layout)"), prior);
+        assert_eq!(migrated.creator_layout_version, CREATOR_LAYOUT_VERSION);
     }
 
     #[test]
