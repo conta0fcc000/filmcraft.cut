@@ -563,6 +563,14 @@ fn empty_project_properties_show_the_real_project_details() {
     assert_eq!(row_value(&mut d, "Location"), "Not saved yet");
     assert_eq!(row_value(&mut d, "Status"), "Not saved");
     assert_eq!(row_value(&mut d, "Media import"), "Original media (ingest disabled)");
+    assert_eq!(row_value(&mut d, "Display Format"), "Timecode");
+    assert_eq!(row_value(&mut d, "Audio Display"), "Audio Samples");
+    assert_eq!(row_value(&mut d, "Capture Format"), "DV");
+    assert_eq!(row_value(&mut d, "Title Safe Area"), "20% horizontal · 20% vertical");
+    assert_eq!(row_value(&mut d, "Action Safe Area"), "10% horizontal · 10% vertical");
+    for label in ["Captured and Generated", "Video Previews", "Audio Previews", "Project Auto Save"] {
+        assert!(!row_value(&mut d, label).is_empty(), "Project Details should resolve {label}");
+    }
     assert!(d.harness.query_all_by_label("No sequence is open").next().is_some());
 }
 

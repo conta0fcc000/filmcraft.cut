@@ -59,6 +59,25 @@ fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) {
         }
     };
     line(ui, tl!("Media import"), media_handling.into());
+    line(ui, tl!("Display Format"), project.settings.video_display.label().into());
+    line(ui, tl!("Audio Display"), if project.settings.audio_display_samples { tl!("Audio Samples") } else { tl!("Milliseconds") }.into());
+    line(ui, tl!("Capture Format"), project.settings.capture_format.clone());
+    let safe_area = |(horizontal, vertical): (f64, f64)| {
+        format!("{horizontal:.0}% {} · {vertical:.0}% {}", tl!("horizontal"), tl!("vertical"))
+    };
+    line(ui, tl!("Title Safe Area"), safe_area(project.settings.title_safe));
+    line(ui, tl!("Action Safe Area"), safe_area(project.settings.action_safe));
+
+    let scratch = filmcraft_engine::project_tools::scratch_paths(&app.session);
+    for (key, label) in [
+        ("captured", "Captured and Generated"),
+        ("videoPreviews", "Video Previews"),
+        ("audioPreviews", "Audio Previews"),
+        ("autoSave", "Project Auto Save"),
+    ] {
+        let path = scratch[key]["path"].as_str().unwrap_or_default().to_owned();
+        line(ui, crate::i18n::t(label).to_owned(), path);
+    }
 
     if ingest.enabled {
         let destination = ingest.destination.clone().unwrap_or_else(|| tl!("Default media-relative destination").into());
