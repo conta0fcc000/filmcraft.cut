@@ -4,8 +4,8 @@
 use craft::behavior::IconId;
 use craft::theme::{ControlSize, TypeRole, Variant};
 use craft::ui::buttons::{ActiveLook, Arrangement, Button, ToggleButton};
-use craft::ui::docking::DockSizes;
 use craft::ui::contract::{Bind, Props as _, Show as _};
+use craft::ui::docking::DockSizes;
 use craft::ui::primitives::IconSpec;
 
 use crate::FilmcraftApp;
