@@ -44,8 +44,36 @@ fn entries(which: Which) -> Vec<(B, &'static str)> {
     items
 }
 
+/// The legacy first-run transport defaults, before the Program monitor was made compact.
+const LEGACY_DEFAULT_HIDDEN: [&str; 3] = ["playback.loop", "playhead.prevEdit", "playhead.nextEdit"];
+
+/// Additional Program-only controls hidden by the CapCut-inspired compact first-run transport.
+/// The Button Editor can restore every command; Source keeps its own editing transport.
+const COMPACT_PROGRAM_HIDDEN: [&str; 10] = [
+    "markers.add",
+    "markers.markIn",
+    "markers.markOut",
+    "markers.goToIn",
+    "playhead.stepBack",
+    "playhead.stepForward",
+    "markers.goToOut",
+    "sequence.lift",
+    "sequence.extract",
+    "media.toggleProxies",
+];
+
 /// The transport bar settings with the buttons in `hidden` hidden.
 pub(crate) fn settings(hidden: &[String], which: Which) -> TransportBarSettings {
+    let mut hidden = hidden.to_vec();
+    let still_default = hidden.len() == LEGACY_DEFAULT_HIDDEN.len()
+        && LEGACY_DEFAULT_HIDDEN.iter().all(|id| hidden.iter().any(|saved| saved == id));
+    if which == Which::Program && still_default {
+        for id in COMPACT_PROGRAM_HIDDEN {
+            if !hidden.iter().any(|saved| saved == id) {
+                hidden.push(id.to_owned());
+            }
+        }
+    }
     TransportBarSettings::new(entries(which).into_iter().filter_map(|(button, id)| hidden.iter().any(|s| s == id).then_some(button)).collect())
 }
 
@@ -189,6 +217,28 @@ mod tests {
             crate::menus::invoke(&mut app, &ctx, "playback.loop", json!({"monitor":name})).unwrap();
             assert!(!loop_on(&app, which));
         }
+    }
+
+    #[test]
+    fn default_program_transport_is_compact_without_changing_source_or_custom_layouts() {
+        let defaults = crate::state::MonitorView::default().transport_hidden;
+        let program = settings(&defaults, Which::Program);
+        assert!(program.hidden.contains(&B::MarkIn));
+        assert!(program.hidden.contains(&B::StepBack));
+        assert!(program.hidden.contains(&B::Lift));
+        assert!(program.hidden.contains(&B::Extract));
+        assert!(program.hidden.contains(&B::custom("media.toggleProxies", IconId::new("proxy"), tl!("Toggle Proxies"))));
+        assert!(!program.hidden.contains(&B::PlayStop));
+        assert!(!program.hidden.contains(&B::ExportFrame));
+
+        let source = settings(&defaults, Which::Source);
+        assert!(!source.hidden.contains(&B::MarkIn));
+        assert!(!source.hidden.contains(&B::StepBack));
+        assert!(!source.hidden.contains(&B::Insert));
+        assert!(!source.hidden.contains(&B::Overwrite));
+
+        let customized = settings(&[], Which::Program);
+        assert!(customized.hidden.is_empty(), "an intentionally shown-all transport stays customized");
     }
 
     #[test]
