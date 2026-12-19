@@ -919,9 +919,7 @@ fn editing_creator_navigation_opens_captions_filters_and_adjustments() {
     d.frames(4);
 
     // Captions routes to the native Text panel with its Captions tab and style controls.
-    let track = d.exec("captions.newTrack", json!({"format": "Subtitle"}))["track"]
-        .as_u64()
-        .expect("the native caption track was created");
+    let track = d.exec("captions.newTrack", json!({"format": "Subtitle"}))["track"].as_u64().expect("the native caption track was created");
     d.click("creator.category.captions");
     d.frames(4);
     assert!(d.find("text.captions.search").is_some(), "Captions opens its searchable native list");
@@ -937,16 +935,11 @@ fn editing_creator_navigation_opens_captions_filters_and_adjustments() {
     d.frames(4);
     assert!(d.find("effects.folder.Lumetri Presets").is_some(), "Filters opens the native Color Grading Presets folder");
     assert!(d.find("effects.folder.Lumetri Presets/Cinematic").is_some(), "the Cinematic filter group is open");
-    assert!(
-        d.find("effects.lumetriPreset.Teal Shadows, Warm Skin").is_some(),
-        "the built-in Lumetri preset is available"
-    );
+    assert!(d.find("effects.lumetriPreset.Teal Shadows, Warm Skin").is_some(), "the built-in Lumetri preset is available");
 
     // Adjustments opens Lumetri Color for the selected clip and exposes its real controls.
     let sequence = d.exec("sequence.inspect", json!({}));
-    let clip = sequence["video"][0]["items"][0]["clip"]
-        .as_u64()
-        .expect("the demo contains a video clip");
+    let clip = sequence["video"][0]["items"][0]["clip"].as_u64().expect("the demo contains a video clip");
     d.exec("timeline.select", json!({"clips": [clip]}));
     d.click("creator.category.adjustments");
     d.frames(4);
