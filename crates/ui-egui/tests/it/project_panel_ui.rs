@@ -711,15 +711,7 @@ fn creator_project_top_import_uses_the_open_bin() {
     files.answer_next(Picked::Paths(vec![path])).unwrap();
     d.wait_until("top-imported item in project", |d| d.app().session.project.items.len() > before.len());
     assert_eq!(d.app().session.project.items.len(), before.len() + 1);
-    let item = d
-        .app()
-        .session
-        .project
-        .items
-        .keys()
-        .find(|item| !before.contains(item))
-        .copied()
-        .expect("the file picker imports one new item");
+    let item = d.app().session.project.items.keys().find(|item| !before.contains(item)).copied().expect("the file picker imports one new item");
     let bin = d.app().session.project.root.find_bin(filmcraft_project::BinId(bin)).unwrap();
     assert!(bin.children.contains(&BinEntry::Item(item)), "the top Import action targets the bin shown in the Project panel");
     std::fs::remove_dir_all(dir).unwrap();
@@ -1152,15 +1144,8 @@ fn floating_bin_windows_keep_their_footer_import_in_creator_workspace() {
     d.ok("ui.menu.invoke", json!({"id": "projectPanel.openBin", "params": {"bin": bin, "how": "newWindow"}}));
     d.frames(4);
 
-    let panel = d
-        .app()
-        .ui
-        .dock
-        .panels()
-        .into_iter()
-        .copied()
-        .find(|panel| matches!(panel, filmcraft_ui_egui::dock::PanelKind::Bin(_)))
-        .expect("floating bin panel");
+    let panel =
+        d.app().ui.dock.panels().into_iter().copied().find(|panel| matches!(panel, filmcraft_ui_egui::dock::PanelKind::Bin(_))).expect("floating bin panel");
     let filmcraft_ui_egui::dock::PanelKind::Bin(number) = panel else { unreachable!() };
     let prefix = format!("projectBin.{number}");
     assert!(d.has(&format!("{prefix}.button.project.import")), "a floating bin keeps the original footer Import");
