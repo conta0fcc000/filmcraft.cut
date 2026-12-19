@@ -19,7 +19,10 @@ fn display_settings_keep_toggles_open_and_expand_or_minimize_both_track_kinds() 
     assert!(d.has("timeline.settings.showWaveforms"));
     d.click("timeline.settings.showWaveforms");
     assert_eq!(d.app().ui.timeline.show_waveforms, !waveforms_before);
-    assert!(d.has("timeline.settings.showVideoNames"), "changing an option keeps the display popover open");
+    assert!(
+        d.has("timeline.settings.showVideoNames"),
+        "changing an option keeps the display popover open"
+    );
 
     d.click("timeline.settings.showVideoNames");
     assert_eq!(d.app().ui.timeline.show_video_names, !video_names_before);
