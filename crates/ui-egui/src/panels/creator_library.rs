@@ -272,17 +272,16 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
     rail.painter().rect_filled(rect, egui::CornerRadius::ZERO, ui.visuals().extreme_bg_color);
     rail.painter().line_segment([rect.right_top(), rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
-    let width = (rect.width() - 12.0).max(64.0);
     rail.vertical(|ui| {
         ui.add_space(8.0);
-        let import = Button::new(tl!("Import").to_string()).automation_key("creator.import").show(&mut rail);
+        let import = Button::new(tl!("Import").to_string()).automation_key("creator.import").show(ui);
         if import.clicks > 0 && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({})) {
             app.ui.status = error;
         }
 
-        rail.add_space(8.0);
-        rail.label(egui::RichText::new(tl!("Project").to_string()).small().weak());
-        rail.add_space(3.0);
+        ui.add_space(8.0);
+        ui.label(egui::RichText::new(tl!("Project").to_string()).small().weak());
+        ui.add_space(3.0);
 
         let destinations = [
             ("media", tl!("Media").to_string(), PanelKind::Project),
@@ -295,7 +294,7 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
             let selected = panel == destination;
             if ToggleButton::new(label, Bind::given(selected))
                 .automation_key(format!("creator.media.{key}"))
-                .show(&mut rail)
+                .show(ui)
                 .edit
                 .response
                 .clicked()
@@ -318,7 +317,6 @@ fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     rail.painter().rect_filled(rect, egui::CornerRadius::ZERO, ui.visuals().extreme_bg_color);
     rail.painter().line_segment([rect.right_top(), rect.right_bottom()], ui.visuals().widgets.noninteractive.bg_stroke);
 
-    let width = (rect.width() - 12.0).max(64.0);
     rail.vertical(|ui| {
         ui.add_space(8.0);
         ui.label(egui::RichText::new(tl!("Audio").to_string()).small().weak());
@@ -330,7 +328,7 @@ fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
             let selected = panel == destination;
             if ToggleButton::new(label, Bind::given(selected))
                 .automation_key(format!("creator.audio.{key}"))
-                .show(&mut rail)
+                .show(ui)
                 .edit
                 .response
                 .clicked()

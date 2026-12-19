@@ -110,9 +110,27 @@ fn creator_category_navigation_lives_in_the_dock_header() {
     assert!(d.has("panel.tab.EffectControls"));
     assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
 
+    assert!(d.has("creator.import"));
+    for id in [
+        "creator.media.media",
+        "creator.media.mediaBrowser",
+        "creator.media.libraries",
+        "creator.media.markers",
+        "creator.media.history",
+    ] {
+        assert!(d.has(id), "the Media sidebar should expose {id}");
+    }
+    d.click("creator.media.mediaBrowser");
+    assert_eq!(d.app().session.prefs.media_browser.file_types, "all");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::MediaBrowser);
+
     d.click("creator.category.audio");
     assert_eq!(d.app().session.prefs.media_browser.file_types, "audio");
+    assert!(d.has("creator.audio.audioFiles"));
+    assert!(d.has("creator.audio.soundTools"));
     assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::MediaBrowser);
+    d.click("creator.audio.soundTools");
+    assert_eq!(d.app().ui.focused, filmcraft_ui_egui::dock::PanelKind::EssentialSound);
 }
 
 /// #284 point 3: the panel menu's Maximize Frame keeps the layout (Restore Frame brings it back),
