@@ -7,7 +7,7 @@ use craft::timeline::ui::stack::TrackSizes;
 use craft::timeline::ui::{ThumbnailMode, TimelineToolbar};
 use craft::ui::buttons::{Button, IconButton, ToggleButton};
 use craft::ui::choice::{Checkbox, Radio, RadioGroup};
-use craft::ui::contract::{Bind, Props as _, Show as _, ShowContainer as _};
+use craft::ui::contract::{Bind, PopupKind, Props as _, Show as _, ShowContainer as _};
 use craft::ui::display::Divider;
 use craft::ui::layout_components::Stack;
 use craft::ui::popover::Popover;
@@ -22,6 +22,42 @@ use crate::state::Tool;
 /// Opens the existing Add Tracks dialog from the timeline toolbar.
 pub(crate) fn add_tracks(ui: &mut Ui, enabled: bool) -> Response {
     IconButton::new(IconSpec::svg(IconId::new("plus"))).label(tl!("Add Tracks")).enabled(enabled).automation_key("timeline.addTracks").show(ui).response
+}
+
+/// The complete grouped tool rail opens from the Timeline toolbar, keeping the Creator workspace free of a permanent
+/// left-hand Tools column. Its commands remain the same native tool commands and flyouts as the standalone panel.
+pub(crate) fn tool_picker(app: &FilmcraftApp, ui: &mut Ui) -> (Response, bool, Option<craft::ui::rails::LastUsed<Tool>>) {
+    let open_id = ui.id().with("timeline.toolPicker.open");
+    let mut open = ui.data(|data| data.get_temp::<bool>(open_id)).unwrap_or(false);
+    let icon = IconId::new(app.ui.tool.icon().name().to_owned());
+    let opener = IconButton::new(IconSpec::svg(icon))
+        .label(tl!("Tools"))
+        .tooltip(tl!("Select Timeline Tool"))
+        .popup(PopupKind::Menu)
+        .expanded(open)
+        .selected(open)
+        .automation_key("timeline.toolPicker")
+        .show(ui)
+        .response;
+    if opener.clicked() {
+        open = !open;
+    }
+
+    let mut selected = false;
+    let mut last_used = None;
+    let _ = Popover::new(tl!("Timeline Tools"), Bind::bound(&mut open))
+        .automation_key("timeline.toolPicker.popover")
+        .opened_by(&opener)
+        .show(ui, |ui, body| {
+            let (did_select, remembered) = crate::panels::tools::show_picker(app, ui);
+            selected = did_select;
+            last_used = remembered;
+            if did_select {
+                body.request_close();
+            }
+        });
+    ui.data_mut(|data| data.insert_temp(open_id, open));
+    (opener, selected, last_used)
 }
 
 /// Undo and Redo follow the engine's availability state.
@@ -67,30 +103,30 @@ pub(crate) fn quick_tool(ui: &mut Ui, tool: Tool, active: bool) -> Response {
 /// Maps what the framework's toolbar buttons reported to engine commands. The commands toggle, so no
 /// `on` parameter is sent.
 pub(crate) fn after(app: &mut FilmcraftApp, ctx: &egui::Context, toolbar: &TimelineToolbar) {
-    // The lead slot order is Add Tracks, Selection, Razor, Hand, Undo, Redo, then Nest.
+    // The lead slot order is Add Tracks, Tool Picker, Selection, Razor, Hand, Undo, Redo, then Nest.
     if toolbar.lead.first().is_some_and(Response::clicked)
         && let Err(error) = crate::menus::invoke(app, ctx, "sequence.addTracks", json!({}))
     {
         app.ui.status = error;
     }
-    for (index, tool) in [(1, Tool::Selection), (2, Tool::Razor), (3, Tool::Hand)] {
+    for (index, tool) in [(2, Tool::Selection), (3, Tool::Razor), (4, Tool::Hand)] {
         if toolbar.lead.get(index).is_some_and(Response::clicked)
             && let Err(error) = crate::menus::invoke(app, ctx, tool.command_id(), json!({}))
         {
             app.ui.status = error;
         }
     }
-    if toolbar.lead.get(4).is_some_and(Response::clicked)
+    if toolbar.lead.get(5).is_some_and(Response::clicked)
         && let Err(error) = crate::menus::invoke(app, ctx, "edit.undo", json!({}))
     {
         app.ui.status = error;
     }
-    if toolbar.lead.get(5).is_some_and(Response::clicked)
+    if toolbar.lead.get(6).is_some_and(Response::clicked)
         && let Err(error) = crate::menus::invoke(app, ctx, "edit.redo", json!({}))
     {
         app.ui.status = error;
     }
-    if toolbar.lead.get(6).is_some_and(Response::clicked) {
+    if toolbar.lead.get(7).is_some_and(Response::clicked) {
         run(app, "sequence.nestSequences", json!({}));
     }
     if toolbar.snap.value().is_some() {

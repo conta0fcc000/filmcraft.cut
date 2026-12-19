@@ -197,7 +197,7 @@ pub fn bin_float_size() -> egui::Vec2 {
 
 /// The built-in Editing workspace's current layout generation. Each structural refresh preserves
 /// prior saved Editing arrangements as separate workspaces before replacing the default.
-const CREATOR_LAYOUT_VERSION: u8 = 2;
+const CREATOR_LAYOUT_VERSION: u8 = 3;
 
 /// Window ▸ Workspaces: the user's own workspaces and saved changes to the built-in ones, and the
 /// workspace in use (reopened at launch).
@@ -865,9 +865,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             hsplit(SplitSize::FixedSecond(METERS_WIDTH), tabs(&[Timeline], 0), tabs(&[AudioMeters], 0)),
         )
     };
-    // The Creator workspace keeps the meter panel available as a tab instead of reserving a
-    // permanent right-hand column, so the Timeline can use the full remaining width.
-    let bottom_creator_editing = || hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[Tools], 0), tabs(&[Timeline, AudioMeters], 0));
+    // The Creator workspace uses the full lower width for the Timeline; its Tools rail opens from the
+    // toolbar as a grouped popover, while Audio Meters stays available as a secondary tab.
+    let bottom_creator_editing = || tabs(&[Timeline, AudioMeters], 0);
     match name {
         "Assembly" => vsplit(
             Ratio(0.52),
@@ -1165,14 +1165,12 @@ mod tests {
         assert!(group_shows(&inspector, PanelKind::Properties), "Properties should be the initial inspector tab");
         assert!(!group_contains(&library, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
 
-        let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline_group, .. } = *lower else {
-            panic!("the bottom workspace should give the Timeline all remaining width after the Tools rail");
+        let Node::Tabs { panels: timeline_panels, active, .. } = *lower else {
+            panic!("the Creator Timeline should occupy the full lower workspace without a permanent Tools column");
         };
-        assert_eq!(width, TOOLS_WIDTH);
-        assert!(group_contains(&tools, &[PanelKind::Tools]));
-        assert!(group_contains(&timeline_group, &[PanelKind::Timeline, PanelKind::AudioMeters]));
-        assert!(group_shows(&timeline_group, PanelKind::Timeline), "Timeline should be the initial tab");
-        assert!(!group_shows(&timeline_group, PanelKind::AudioMeters), "Audio Meters should not take permanent space");
+        assert_eq!(timeline_panels.as_slice(), &[PanelKind::Timeline, PanelKind::AudioMeters]);
+        assert_eq!(active, 0, "Timeline should be the initial tab");
+        assert!(!workspace("Editing").contains(&PanelKind::Tools), "the grouped Tools rail is available from the Timeline toolbar");
     }
 
     /// The fixed sizes of a tree's splits, depth first.
@@ -1346,7 +1344,7 @@ mod tests {
     }
 
     #[test]
-    fn creator_layout_v1_overrides_are_preserved_when_v2_default_layout_arrives() {
+    fn creator_layout_v1_overrides_are_preserved_when_v3_default_layout_arrives() {
         let prior = workspace("All Panels");
         let prefs = WorkspacePrefs {
             saved: vec![SavedWorkspace::new("Editing", &prior).unwrap()],
@@ -1361,6 +1359,38 @@ mod tests {
         assert_eq!(saved_docking(&migrated, "Editing"), workspace("Editing"));
         assert_eq!(saved_docking(&migrated, "Editing (previous saved layout)"), prior);
         assert_eq!(saved_docking(&migrated, "Editing (previous session layout)"), prior);
+        assert_eq!(migrated.creator_layout_version, CREATOR_LAYOUT_VERSION);
+    }
+
+    #[test]
+    fn creator_layout_v2_migrates_the_docked_tools_rail_to_the_timeline_toolbar_without_data_loss() {
+        let prior = Layout::new(
+            Some(hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[PanelKind::Tools], 0), tabs(&[PanelKind::Timeline], 0))),
+            Vec::new(),
+        );
+        let custom = workspace("Audio");
+        let prefs = WorkspacePrefs {
+            saved: vec![SavedWorkspace::new("Editing", &prior).unwrap(), SavedWorkspace::new("My Audio Setup", &custom).unwrap()],
+            current: "Editing".into(),
+            last: Some(SavedWorkspace::new("Editing", &prior).unwrap()),
+            lined_script_builtin: true,
+            tools_width_fitted: true,
+            creator_layout_version: 2,
+        };
+
+        let migrated = WorkspacePrefs::from_set(&prefs.into_set(&builtin_set()));
+        let editing = saved_docking(&migrated, "Editing");
+        assert_eq!(editing, workspace("Editing"));
+        assert!(!editing.contains(&PanelKind::Tools), "the new Editing workspace has no permanent Tools rail");
+        assert!(editing.contains(&PanelKind::Timeline));
+        let saved_backup = saved_docking(&migrated, "Editing (previous saved layout)");
+        assert!(saved_backup.contains(&PanelKind::Tools), "the previous Tools rail remains recoverable");
+        assert!(saved_backup.contains(&PanelKind::Timeline));
+        let session_backup = saved_docking(&migrated, "Editing (previous session layout)");
+        assert!(session_backup.contains(&PanelKind::Tools), "the last session's Tools rail remains recoverable");
+        assert_eq!(saved_docking(&migrated, "My Audio Setup"), custom);
+        assert_eq!(migrated.current, "Editing");
+        assert!(migrated.last.is_none());
         assert_eq!(migrated.creator_layout_version, CREATOR_LAYOUT_VERSION);
     }
 

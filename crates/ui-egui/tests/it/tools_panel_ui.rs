@@ -86,14 +86,22 @@ fn selecting_a_shape_while_tools_is_hidden_updates_its_slot() {
     assert!(d.has("tools.Pen") && d.has("tools.Ellipse"), "{:?}", d.ids("tools."));
 }
 
-/// In the built-in Editing workspace the panel has no more room after its tools than before them.
+/// The Editing workspace opens the full-width Timeline and exposes the original grouped tools from its toolbar popover.
 #[test]
-fn the_tools_panel_opens_as_wide_as_its_tools() {
+fn the_editing_workspace_uses_the_timeline_tool_picker_instead_of_a_permanent_rail() {
     let mut d = Driver::demo();
-    let (panel, buttons) = (d.rect("panel.Tools"), d.buttons());
-    let (before, after) = (buttons[0].left() - panel.left(), panel.right() - buttons[0].right());
-    assert!(buttons.iter().all(|b| b.left() == buttons[0].left()), "one column: {buttons:?}");
-    assert!((before - after).abs() <= 1.0, "{before} pt before the tools and {after} pt after them: {panel:?}, {buttons:?}");
+    assert!(!d.has("panel.Tools"), "the Editing workspace does not reserve a permanent Tools column");
+    assert!(d.has("timeline.toolPicker"), "the Timeline toolbar offers the grouped tool picker");
+    d.click("timeline.toolPicker");
+    d.frames(3);
+    for tool in ["tools.Selection", "tools.Razor", "tools.Pen", "tools.Type"] {
+        assert!(d.has(tool), "{tool} is available from the native grouped rail");
+    }
+    d.click("tools.Pen");
+    d.frames(3);
+    assert_eq!(d.app().ui.tool, Tool::Pen);
+    assert!(!d.has("tools.Pen"), "selecting a tool closes the picker");
+    assert!(!d.has("panel.Tools"));
 }
 
 /// At any width of the panel, a tool goes to the next row only when it has no room after the last one in the row

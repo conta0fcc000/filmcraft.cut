@@ -43,6 +43,15 @@ pub fn tool_slots() -> Vec<ToolSlot<Tool>> {
 /// short window, a large interface zoom) scrolls, and shows its scroll bar at rest, so the tools past its end are seen
 /// to be there (row 1846).
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
+    let (_, last_used) = show_picker(app, ui);
+    if let Some(last_used) = last_used {
+        *app.ui.tool_rail.last_used = last_used;
+    }
+}
+
+/// Shows the same native grouped rail in a transient host such as the Timeline toolbar popover.
+/// The caller applies the returned last-used state after its immutable project/model borrows end.
+pub(crate) fn show_picker(app: &FilmcraftApp, ui: &mut egui::Ui) -> (bool, Option<LastUsed<Tool>>) {
     let rail = &app.ui.tool_rail;
     let room = rail_room(ui, rail.slots.len());
     let output = ui.scope_builder(egui::UiBuilder::new().max_rect(room), |ui| {
@@ -52,9 +61,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
             .bar_at_rest()
             .show_rail(ui, |_, _| {})
     });
-    if let Some(last_used) = output.inner.last_used {
-        *app.ui.tool_rail.last_used = last_used;
-    }
+    (output.inner.select.is_some(), output.inner.last_used)
 }
 
 /// The room a rail of `cells` tools lays out in: the panel's, or a few points past its end where the rail's end padding
