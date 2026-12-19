@@ -46,6 +46,31 @@ impl Driver {
     }
 }
 
+/// The compact header exposes one Menu dropdown while retaining the original menu sections and commands.
+#[test]
+fn compact_header_menu_preserves_the_original_menu_tree_and_promotes_export() {
+    let mut d = Driver::new();
+    assert!(d.has("header.menu"));
+    assert!(d.has("header.quickExport"));
+    assert!(d.has("header.fullscreen"));
+    assert!(!d.has("header.discord"));
+    assert!(!d.has("header.workspaceName"));
+    assert!(!d.has("header.appearance"));
+    assert!(!d.has("header.search"));
+    assert!(!d.has("header.volume"));
+
+    d.click("header.menu");
+    d.frames(2);
+    for menu in ["menu.File", "menu.Edit", "menu.Clip", "menu.Sequence", "menu.Markers", "menu.Graphics", "menu.View", "menu.Window", "menu.Help"] {
+        assert!(d.has(menu), "the Menu dropdown keeps {menu}");
+    }
+    d.click("menu.File");
+    d.frames(2);
+    assert!(d.has("menu.file.open"));
+    assert!(d.has("menu.file.projectSettings.general"));
+    assert!(d.has("menu.file.import"));
+}
+
 #[test]
 fn native_menu_gate_follows_text_focus() {
     use craft::keymap::{Key, Mods};
