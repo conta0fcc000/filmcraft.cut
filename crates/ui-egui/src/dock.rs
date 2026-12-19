@@ -884,7 +884,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
         "Editing" => vsplit(
             Ratio(0.55),
             hsplit(
-                Ratio(0.35),
+                Ratio(0.25),
                 tabs(
                     &[
                         Project,
@@ -905,7 +905,7 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                     ],
                     0,
                 ),
-                hsplit(Ratio(0.52), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
+                hsplit(Ratio(0.67), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
             ),
             bottom_creator_editing(),
         ),
@@ -1127,12 +1127,15 @@ mod tests {
         let Node::Split { axis: Axis::X, size: SplitSize::Ratio(library_width), first: library, second: center_and_inspector, .. } = *upper else {
             panic!("the upper workspace should give the creator library its own column");
         };
-        assert!((0.32..0.38).contains(&library_width), "the left library should be about one third of the upper workspace");
+        assert!((0.22..0.28).contains(&library_width), "the left library should use about one quarter of the upper workspace");
 
         let Node::Split { axis: Axis::X, size: SplitSize::Ratio(center_width), first: preview, second: inspector, .. } = *center_and_inspector else {
             panic!("the Program monitor and inspector should be the other two columns");
         };
-        assert!((0.49..0.55).contains(&center_width), "the monitor and inspector should have comparable widths");
+        let monitor_share = (1.0 - library_width) * center_width;
+        let inspector_share = (1.0 - library_width) * (1.0 - center_width);
+        assert!(monitor_share > inspector_share * 1.8, "the Program monitor should own the wide center area");
+        assert!((0.85..1.15).contains(&(inspector_share / library_width)), "the inspector and library should have similar widths");
 
         assert!(
             group_contains(
