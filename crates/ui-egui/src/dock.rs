@@ -1364,10 +1364,7 @@ mod tests {
 
     #[test]
     fn creator_layout_v2_migrates_the_docked_tools_rail_to_the_timeline_toolbar_without_data_loss() {
-        let prior = Layout::new(
-            Some(hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[PanelKind::Tools], 0), tabs(&[PanelKind::Timeline], 0))),
-            Vec::new(),
-        );
+        let prior = Layout::new(Some(hsplit(SplitSize::FixedFirst(TOOLS_WIDTH), tabs(&[PanelKind::Tools], 0), tabs(&[PanelKind::Timeline], 0))), Vec::new());
         let custom = workspace("Audio");
         let prefs = WorkspacePrefs {
             saved: vec![SavedWorkspace::new("Editing", &prior).unwrap(), SavedWorkspace::new("My Audio Setup", &custom).unwrap()],

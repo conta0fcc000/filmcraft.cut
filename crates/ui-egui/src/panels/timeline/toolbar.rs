@@ -44,10 +44,8 @@ pub(crate) fn tool_picker(app: &FilmcraftApp, ui: &mut Ui) -> (Response, Option<
     }
 
     let mut last_used = None;
-    let _ = Popover::new(tl!("Timeline Tools"), Bind::bound(&mut open))
-        .automation_key("timeline.toolPicker.popover")
-        .opened_by(&opener)
-        .show(ui, |ui, body| {
+    let _ =
+        Popover::new(tl!("Timeline Tools"), Bind::bound(&mut open)).automation_key("timeline.toolPicker.popover").opened_by(&opener).show(ui, |ui, body| {
             let (did_select, remembered) = crate::panels::tools::show_picker(app, ui);
             if let Some(remembered) = remembered {
                 last_used = Some(remembered);
