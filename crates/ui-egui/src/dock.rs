@@ -277,6 +277,11 @@ impl WorkspacePrefs {
             // "Editing" is a built-in, not a separately named custom workspace. Replace only this
             // old built-in override; all user workspaces with their own names are retained.
             if migrate_creator_layout && entry.name.eq_ignore_ascii_case("Editing") {
+                if let Some(workspace) = read(entry) {
+                    let name = unique_migrated_name(&set, "Editing (previous saved layout)");
+                    let id = free_id(&set, &name);
+                    set.saved.push(NamedWorkspace::new(id, name, workspace));
+                }
                 continue;
             }
             let Some(workspace) = read(entry) else { continue };
@@ -294,13 +299,19 @@ impl WorkspacePrefs {
             // a name that is no workspace stays as written, so closing does not erase it
             set.current = self.current.clone();
         }
-        if let Some(last) = &self.last
-            && !(migrate_creator_layout && last.name.eq_ignore_ascii_case("Editing"))
-            && let Some(workspace) = read(last)
-            && let Some(id) = saved_name_id(&set, &last.name)
-            && id == set.current
-        {
-            set.edited.insert(id, workspace);
+        if let Some(last) = &self.last {
+            if migrate_creator_layout && last.name.eq_ignore_ascii_case("Editing") {
+                if let Some(workspace) = read(last) {
+                    let name = unique_migrated_name(&set, "Editing (previous session layout)");
+                    let id = free_id(&set, &name);
+                    set.saved.push(NamedWorkspace::new(id, name, workspace));
+                }
+            } else if let Some(workspace) = read(last)
+                && let Some(id) = saved_name_id(&set, &last.name)
+                && id == set.current
+            {
+                set.edited.insert(id, workspace);
+            }
         }
         set
     }
@@ -426,6 +437,15 @@ fn free_id(set: &WorkspaceSet<PanelKind>, name: &str) -> String {
         return base;
     }
     (2..).map(|n| format!("{base}-{n}")).find(|id| !taken(id)).unwrap_or_default()
+}
+
+/// A unique display name for a legacy Editing layout preserved during the Creator migration.
+fn unique_migrated_name(set: &WorkspaceSet<PanelKind>, base: &str) -> String {
+    let taken = |name: &str| set.builtin.iter().chain(&set.saved).any(|workspace| workspace.name.eq_ignore_ascii_case(name));
+    if !taken(base) {
+        return base.to_owned();
+    }
+    (2..).map(|n| format!("{base} {n}")).find(|name| !taken(name)).unwrap_or_else(|| format!("{base} (preserved)"))
 }
 
 /// The built-in workspaces as the set's built-ins, in [`WORKSPACES`] order, each titled in the interface language.
@@ -855,13 +875,13 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
             ),
             bottom_editing(),
         ),
-        // Editing: the media library, Source and Program monitors, and two always-visible
-        // inspector sections above a full-width Timeline. Source stays beside Program so both
-        // monitors remain immediately available to FilmCraft's source-editing workflows.
+        // Editing: a creator library at left, the Program/Source monitor in the center,
+        // contextual controls at right, and the Timeline across the lower workspace. The Source
+        // viewer is a tab rather than a permanent fourth column, leaving the Program monitor wide.
         "Editing" => vsplit(
-            Ratio(0.58),
+            Ratio(0.55),
             hsplit(
-                Ratio(0.29),
+                Ratio(0.35),
                 tabs(
                     &[
                         Project,
@@ -883,9 +903,9 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                     0,
                 ),
                 hsplit(
-                    Ratio(0.24),
-                    tabs(&[Source], 0),
-                    hsplit(Ratio(0.68), tabs(&[Program], 0), vsplit(Ratio(0.42), tabs(&[Properties], 0), tabs(&[EffectControls, Info, Metadata], 0))),
+                    Ratio(0.52),
+                    tabs(&[Program, Source], 0),
+                    tabs(&[Properties, EffectControls, Info, Metadata], 0),
                 ),
             ),
             bottom_editing(),
@@ -1078,7 +1098,7 @@ mod tests {
     }
 
     #[test]
-    fn editing_places_library_preview_and_inspector_above_full_width_timeline() {
+    fn editing_uses_creator_library_center_monitor_and_right_inspector_above_timeline() {
         fn group_shows(node: &Node<PanelKind>, panel: PanelKind) -> bool {
             match node {
                 Node::Tabs { panels, active, .. } => panels.get(*active) == Some(&panel),
@@ -1096,41 +1116,50 @@ mod tests {
         }
 
         let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower, .. }) = workspace("Editing").root else {
-            panic!("Editing should place the upper workspace above the timeline");
+            panic!("Editing should place the upper workspace above the Timeline");
         };
         assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
 
-        let Node::Split { axis: Axis::X, first: library, second: source_and_right, .. } = *upper else {
-            panic!("the upper workspace should give the library its own column");
+        let Node::Split { axis: Axis::X, size: SplitSize::Ratio(library_width), first: library, second: center_and_inspector, .. } = *upper else {
+            panic!("the upper workspace should give the creator library its own column");
         };
-        let Node::Split { axis: Axis::X, first: source, second: preview_and_inspector, .. } = *source_and_right else {
-            panic!("the Source monitor should have its own column beside the Program and inspector");
-        };
-        let Node::Split { axis: Axis::X, first: preview, second: inspector, .. } = *preview_and_inspector else {
-            panic!("the upper workspace should keep Program and inspector separate");
-        };
+        assert!((0.32..0.38).contains(&library_width), "the left library should be about one third of the upper workspace");
 
-        assert!(group_contains(&library, &[PanelKind::Project, PanelKind::MediaBrowser]));
-        assert!(group_contains(&library, &[PanelKind::EssentialGraphics]), "the graphics template library should sit with the media and effects panels");
+        let Node::Split { axis: Axis::X, size: SplitSize::Ratio(center_width), first: preview, second: inspector, .. } = *center_and_inspector else {
+            panic!("the Program monitor and inspector should be the other two columns");
+        };
+        assert!((0.49..0.55).contains(&center_width), "the monitor and inspector should have comparable widths");
+
         assert!(
-            group_contains(&library, &[PanelKind::EssentialSound, PanelKind::AudioTrackMixer, PanelKind::AudioClipMixer]),
-            "audio tools should be reachable from the creator content area"
+            group_contains(
+                &library,
+                &[
+                    PanelKind::Project,
+                    PanelKind::MediaBrowser,
+                    PanelKind::Libraries,
+                    PanelKind::EssentialSound,
+                    PanelKind::AudioTrackMixer,
+                    PanelKind::AudioClipMixer,
+                    PanelKind::Text,
+                    PanelKind::Script,
+                    PanelKind::TextToSpeech,
+                    PanelKind::EssentialGraphics,
+                    PanelKind::Effects,
+                    PanelKind::Markers,
+                    PanelKind::History,
+                    PanelKind::LumetriColor,
+                    PanelKind::LumetriScopes,
+                ]
+            ),
+            "native creator panels should remain available in the left library group"
         );
-        assert!(group_contains(&library, &[PanelKind::Text, PanelKind::Script, PanelKind::TextToSpeech]), "text tools should stay with creator content");
-        assert!(group_contains(&library, &[PanelKind::LumetriColor, PanelKind::LumetriScopes]), "color tools should stay with creator content");
-        assert!(!group_contains(&inspector, &[PanelKind::EssentialGraphics]), "graphic templates should not take an inspector tab");
-        assert!(group_contains(&source, &[PanelKind::Source]));
-        assert!(group_shows(&source, PanelKind::Source), "the Source monitor should be visible without switching tabs");
-        assert!(group_contains(&preview, &[PanelKind::Program]));
-        assert!(group_shows(&preview, PanelKind::Program), "the Program monitor should be visible without switching tabs");
-        assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls]));
-        assert!(group_contains(&inspector, &[PanelKind::Metadata]));
-        assert!(!group_contains(
-            &inspector,
-            &[PanelKind::EssentialSound, PanelKind::AudioClipMixer, PanelKind::TextToSpeech, PanelKind::LumetriColor, PanelKind::LumetriScopes]
-        ));
-        assert!(group_shows(&inspector, PanelKind::Properties), "the contextual Properties inspector should be the initial tab");
-        assert!(group_contains(&inspector, &[PanelKind::Info]), "the standalone Info panel remains available");
+        assert!(group_contains(&preview, &[PanelKind::Program, PanelKind::Source]));
+        assert!(group_shows(&preview, PanelKind::Program), "Program should be the initial monitor tab");
+        assert!(!group_shows(&preview, PanelKind::Source), "Source should not take a permanent column");
+
+        assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
+        assert!(group_shows(&inspector, PanelKind::Properties), "Properties should be the initial inspector tab");
+        assert!(!group_contains(&library, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
 
         let Node::Split { axis: Axis::X, size: SplitSize::FixedFirst(width), first: tools, second: timeline_and_meters, .. } = *lower else {
             panic!("the bottom workspace should give almost all its width to the Timeline");
@@ -1269,8 +1298,10 @@ mod tests {
         let persisted = WorkspacePrefs::from_set(&set);
         assert_eq!(saved_docking(&persisted, "Editing"), workspace("Editing"), "the old saved override is replaced by the new built-in layout");
         assert_eq!(saved_docking(&persisted, "My Creator Setup"), workspace("Audio"), "other named workspaces survive the migration");
+        assert_eq!(saved_docking(&persisted, "Editing (previous saved layout)"), workspace("All Panels"), "the former Editing override remains accessible as a custom workspace");
+        assert_eq!(saved_docking(&persisted, "Editing (previous session layout)"), workspace("All Panels"), "the last transient Editing arrangement is also preserved");
         assert_eq!(persisted.current, "Editing", "the current built-in workspace stays selected");
-        assert!(persisted.last.is_none(), "the old transient Editing layout is not restored");
+        assert!(persisted.last.is_none(), "the new built-in Editing layout starts clean after migration");
         assert_eq!(persisted.creator_layout_version, CREATOR_LAYOUT_VERSION);
     }
 

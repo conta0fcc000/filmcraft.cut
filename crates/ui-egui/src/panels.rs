@@ -2,6 +2,7 @@
 //! `crate::drag::DragPayload`.
 
 pub(crate) mod about;
+pub(crate) mod creator_library;
 mod attributes_dialog;
 pub mod audio_fx_editor;
 pub mod caption_export;
@@ -176,6 +177,14 @@ pub fn left_text(d: std::time::Duration) -> String {
 }
 
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui::Rect) {
+    if creator_library::is_library_panel(app, p) {
+        creator_library::show(app, ui, p, rect);
+    } else {
+        show_native(app, ui, p, rect);
+    }
+}
+
+pub(crate) fn show_native(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui::Rect) {
     match p {
         PanelKind::Program if slip_monitor::active(app) => slip_monitor::show(app, ui, rect),
         PanelKind::Program if !app.session.state.edit_points.is_empty() => trim_monitor::show(app, ui, rect),

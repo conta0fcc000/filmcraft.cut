@@ -663,7 +663,7 @@ pub struct UiState {
     pub tool_rail: crate::panels::tools::ToolRailState,
     pub mode: Mode,
     pub workspace: String,
-    /// The category selected in the global Creator toolbar.
+    /// The category selected in the Creator library toolbar.
     #[serde(default)]
     pub creator_category: CreatorCategory,
     /// The panel arrangement in use: craft-ui's frame tree and floating windows.
