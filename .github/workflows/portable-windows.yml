@@ -5,8 +5,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "crates/ui-egui/**"
-      - "crates/engine/**"
+      - "crates/**"
+      - "xtask/**"
+      - ".cargo/**"
+      - "rust-toolchain.toml"
+      - "build.rs"
+      - ".github/workflows/portable-windows.yml"
       - "Cargo.toml"
       - "Cargo.lock"
       - "packaging/windows/**"
@@ -14,8 +18,12 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, edited]
     branches: [main]
     paths:
-      - "crates/ui-egui/**"
-      - "crates/engine/**"
+      - "crates/**"
+      - "xtask/**"
+      - ".cargo/**"
+      - "rust-toolchain.toml"
+      - "build.rs"
+      - ".github/workflows/portable-windows.yml"
       - "Cargo.toml"
       - "Cargo.lock"
       - "packaging/windows/**"
