@@ -44,7 +44,7 @@ impl CreatorCategory {
     fn panel(self) -> PanelKind {
         match self {
             Self::Media => PanelKind::Project,
-            Self::Audio => PanelKind::EssentialSound,
+            Self::Audio => PanelKind::MediaBrowser,
             Self::Text => PanelKind::EssentialGraphics,
             Self::Captions => PanelKind::Text,
             Self::Stickers | Self::Templates => PanelKind::EssentialGraphics,
@@ -94,7 +94,8 @@ fn category_for_panel(app: &FilmcraftApp, panel: PanelKind) -> Option<CreatorCat
     use CreatorCategory::*;
 
     match panel {
-        PanelKind::Project | PanelKind::MediaBrowser | PanelKind::Libraries | PanelKind::Markers | PanelKind::History => Some(Media),
+        PanelKind::Project | PanelKind::Libraries | PanelKind::Markers | PanelKind::History => Some(Media),
+        PanelKind::MediaBrowser => Some(if app.ui.creator_category == Audio { Audio } else { Media }),
         PanelKind::EssentialSound | PanelKind::AudioTrackMixer | PanelKind::AudioClipMixer => Some(Audio),
         PanelKind::EssentialGraphics => match app.ui.gfx_templates.category.as_str() {
             "Titles" => Some(Text),
@@ -118,15 +119,25 @@ fn category_for_panel(app: &FilmcraftApp, panel: PanelKind) -> Option<CreatorCat
     }
 }
 
-fn choose_category(app: &mut FilmcraftApp, category: CreatorCategory) {
+fn set_media_file_types(app: &mut FilmcraftApp, ctx: &egui::Context, file_types: &str) {
+    if app.session.prefs.media_browser.file_types != file_types
+        && let Err(error) = crate::menus::invoke(app, ctx, "mediaBrowser.settings", serde_json::json!({"fileTypes": file_types}))
+    {
+        app.ui.status = error;
+    }
+}
+
+fn choose_category(app: &mut FilmcraftApp, ctx: &egui::Context, category: CreatorCategory) {
     use CreatorCategory::*;
 
     app.ui.creator_category = category;
     match category {
         Media => {
+            set_media_file_types(app, ctx, "all");
             app.ui.lumetri_grid_folder = None;
         }
         Audio => {
+            set_media_file_types(app, ctx, "audio");
             app.ui.essential_sound_tab = "Browse".into();
             app.ui.lumetri_grid_folder = None;
         }
@@ -213,18 +224,26 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     );
 
     if let Some(category) = chosen {
-        choose_category(app, category);
+        let ctx = ui.ctx().clone();
+        choose_category(app, &ctx, category);
     }
 
-    let content_rect = if app.ui.creator_category == CreatorCategory::Media {
-        let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
-        let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
-        draw_project_rail(app, ui, panel, rail_rect);
-        Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
-    } else {
-        // Audio, Text, Effects and other categories use the full library body; their native panels
-        // already own the relevant inner tabs, folders and browser controls.
-        body_rect
+    let content_rect = match app.ui.creator_category {
+        CreatorCategory::Media => {
+            let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
+            let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
+            draw_project_rail(app, ui, panel, rail_rect);
+            Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
+        }
+        CreatorCategory::Audio => {
+            let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
+            let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
+            draw_audio_rail(app, ui, panel, rail_rect);
+            Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
+        }
+        // Text, Effects, Transitions, Filters and Adjustments already have category-native tabs,
+        // folders or browser controls, so they use the full library body.
+        _ => body_rect,
     };
 
     let mut content = ui.new_child(UiBuilder::new().max_rect(content_rect).id_salt(("creator-library-content", panel.id())));
@@ -232,9 +251,8 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     super::show_native(app, &mut content, panel, content_rect);
 }
 
-/// The side rail mirrors the functional part of CapCut's project navigation. Commands that FilmCraft
-/// does not implement yet (online AI creation, cloud spaces or subproject modes) are deliberately
-/// omitted rather than represented by inactive controls.
+/// The Media side rail mirrors the functional part of CapCut's project navigation. Commands that
+/// FilmCraft does not implement yet (online AI creation, cloud spaces or subproject modes) are omitted.
 fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
     let ctx = ui.ctx().clone();
     let mut rail = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("creator-project-side-rail"));
@@ -277,6 +295,47 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
                 .add_sized(vec2(width, 32.0), egui::Button::new(label).selected(selected))
                 .clicked()
             {
+                if destination == PanelKind::MediaBrowser {
+                    set_media_file_types(app, &ctx, "all");
+                }
+                app.show_panel(destination);
+            }
+        }
+    });
+}
+
+/// The Audio side rail exposes the existing file-type browser and native Essential Sound
+/// preset/editor panel. It does not pretend FilmCraft has a bundled stock-music service.
+fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
+    let ctx = ui.ctx().clone();
+    let mut rail = ui.new_child(UiBuilder::new().max_rect(rect).id_salt("creator-audio-side-rail"));
+    rail.set_clip_rect(rect.intersect(ui.clip_rect()));
+    rail.painter().rect_filled(rect, egui::CornerRadius::ZERO, ui.visuals().extreme_bg_color);
+    rail.painter().line_segment(
+        [rect.right_top(), rect.right_bottom()],
+        ui.visuals().widgets.noninteractive.bg_stroke,
+    );
+
+    let width = (rect.width() - 12.0).max(64.0);
+    rail.vertical(|ui| {
+        ui.add_space(8.0);
+        ui.label(egui::RichText::new(tl!("Audio").to_string()).small().weak());
+        ui.add_space(3.0);
+        for (label, destination, tooltip) in [
+            (tl!("Audio Files").to_string(), PanelKind::MediaBrowser, tl!("Browse local audio files").to_string()),
+            (tl!("Sound Tools").to_string(), PanelKind::EssentialSound, tl!("Essential Sound presets and clip controls").to_string()),
+        ] {
+            let selected = panel == destination;
+            if ui
+                .add_sized(vec2(width, 34.0), egui::Button::new(label).selected(selected))
+                .on_hover_text(tooltip)
+                .clicked()
+            {
+                if destination == PanelKind::MediaBrowser {
+                    set_media_file_types(app, &ctx, "audio");
+                } else {
+                    app.ui.essential_sound_tab = "Browse".into();
+                }
                 app.show_panel(destination);
             }
         }
@@ -294,7 +353,7 @@ mod tests {
             assert!(PanelKind::ALL.contains(&category.panel()), "{category:?}");
         }
         assert_eq!(Media.panel(), PanelKind::Project);
-        assert_eq!(Audio.panel(), PanelKind::EssentialSound);
+        assert_eq!(Audio.panel(), PanelKind::MediaBrowser);
         assert_eq!(Text.panel(), PanelKind::EssentialGraphics);
         assert_eq!(Stickers.panel(), PanelKind::EssentialGraphics);
         assert_eq!(Effects.panel(), PanelKind::Effects);
