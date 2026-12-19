@@ -1,8 +1,11 @@
 //! CapCut-inspired category navigation embedded in the left creator-library panel group.
 //! Each category still selects FilmCraft's existing native panel; no editing engine is duplicated.
 
-use craft::ui::buttons::{Button, ToggleButton};
+use craft::behavior::IconId;
+use craft::theme::TypeRole;
+use craft::ui::buttons::{Arrangement, Button, ToggleButton};
 use craft::ui::contract::{Bind, Props as _, Show as _};
+use craft::ui::primitives::IconSpec;
 
 use crate::FilmcraftApp;
 use crate::dock::PanelKind;
@@ -26,18 +29,18 @@ impl CreatorCategory {
         }
     }
 
-    fn glyph(self) -> &'static str {
+    fn icon(self) -> &'static str {
         match self {
-            Self::Media => "▣",
-            Self::Audio => "♫",
-            Self::Text => "T",
-            Self::Stickers => "✿",
-            Self::Effects => "✧",
-            Self::Transitions => "⇄",
-            Self::Captions => "CC",
-            Self::Filters => "◐",
-            Self::Adjustments => "◑",
-            Self::Templates => "▤",
+            Self::Media => "image",
+            Self::Audio => "music",
+            Self::Text => "text--font",
+            Self::Stickers => "stamp",
+            Self::Effects => "magic-wand",
+            Self::Transitions => "arrows--horizontal",
+            Self::Captions => "closed-caption",
+            Self::Filters => "filter",
+            Self::Adjustments => "settings--adjust",
+            Self::Templates => "template",
         }
     }
 
@@ -208,18 +211,16 @@ pub(crate) fn show_header(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Pane
 
     let active = app.ui.creator_category;
     let mut chosen = None;
-    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(32.0).show(ui, |ui| {
+    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(42.0).show(ui, |ui| {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = 1.0;
             for category in CreatorCategory::ALL {
-                let label = format!("{} {}", category.glyph(), category.label());
-                if ToggleButton::new(label, Bind::given(active == category))
-                    .automation_key(format!("creator.category.{}", category.key()))
-                    .show(ui)
-                    .edit
-                    .response
-                    .clicked()
-                {
+                let button = ToggleButton::new(category.label(), Bind::given(active == category))
+                    .icon(IconSpec::svg(IconId::new(category.icon())))
+                    .arrangement(Arrangement::Stacked)
+                    .role(TypeRole::Caption)
+                    .automation_key(format!("creator.category.{}", category.key()));
+                if button.show(ui).edit.response.clicked() {
                     chosen = Some(category);
                 }
             }
@@ -275,7 +276,9 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
     rail.vertical(|ui| {
         ui.add_space(8.0);
         let import = Button::new(tl!("Import").to_string()).automation_key("creator.import").show(ui);
-        if import.clicks > 0 && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({})) {
+        if import.clicks > 0
+            && let Err(error) = crate::menus::invoke(app, &ctx, "file.import", serde_json::json!({}))
+        {
             app.ui.status = error;
         }
 
@@ -292,13 +295,7 @@ fn draw_project_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind
         ];
         for (key, label, destination) in destinations {
             let selected = panel == destination;
-            if ToggleButton::new(label, Bind::given(selected))
-                .automation_key(format!("creator.media.{key}"))
-                .show(ui)
-                .edit
-                .response
-                .clicked()
-            {
+            if ToggleButton::new(label, Bind::given(selected)).automation_key(format!("creator.media.{key}")).show(ui).edit.response.clicked() {
                 if destination == PanelKind::MediaBrowser {
                     set_media_file_types(app, &ctx, "all");
                 }
@@ -321,18 +318,11 @@ fn draw_audio_rail(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
         ui.add_space(8.0);
         ui.label(egui::RichText::new(tl!("Audio").to_string()).small().weak());
         ui.add_space(3.0);
-        for (key, label, destination) in [
-            ("audioFiles", tl!("Audio Files").to_string(), PanelKind::MediaBrowser),
-            ("soundTools", tl!("Sound Tools").to_string(), PanelKind::EssentialSound),
-        ] {
+        for (key, label, destination) in
+            [("audioFiles", tl!("Audio Files").to_string(), PanelKind::MediaBrowser), ("soundTools", tl!("Sound Tools").to_string(), PanelKind::EssentialSound)]
+        {
             let selected = panel == destination;
-            if ToggleButton::new(label, Bind::given(selected))
-                .automation_key(format!("creator.audio.{key}"))
-                .show(ui)
-                .edit
-                .response
-                .clicked()
-            {
+            if ToggleButton::new(label, Bind::given(selected)).automation_key(format!("creator.audio.{key}")).show(ui).edit.response.clicked() {
                 if destination == PanelKind::MediaBrowser {
                     set_media_file_types(app, &ctx, "audio");
                 } else {

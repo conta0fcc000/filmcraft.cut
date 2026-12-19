@@ -1027,9 +1027,7 @@ impl LayoutExt for Layout {
         }
         fn beside_meters(n: &mut Node<PanelKind>, creator_workspace: bool) -> bool {
             match n {
-                Node::Split { first, second, .. } => {
-                    beside_meters(first, creator_workspace) || beside_meters(second, creator_workspace)
-                }
+                Node::Split { first, second, .. } => beside_meters(first, creator_workspace) || beside_meters(second, creator_workspace),
                 Node::Tabs { panels, .. } if panels.as_slice() == [PanelKind::AudioMeters] => {
                     *n = if creator_workspace {
                         tabs(&[PanelKind::Timeline, PanelKind::AudioMeters], 0)

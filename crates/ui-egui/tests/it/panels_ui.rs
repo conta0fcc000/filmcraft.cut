@@ -111,13 +111,7 @@ fn creator_category_navigation_lives_in_the_dock_header() {
     assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
 
     assert!(d.has("creator.import"));
-    for id in [
-        "creator.media.media",
-        "creator.media.mediaBrowser",
-        "creator.media.libraries",
-        "creator.media.markers",
-        "creator.media.history",
-    ] {
+    for id in ["creator.media.media", "creator.media.mediaBrowser", "creator.media.libraries", "creator.media.markers", "creator.media.history"] {
         assert!(d.has(id), "the Media sidebar should expose {id}");
     }
     d.click("creator.media.mediaBrowser");

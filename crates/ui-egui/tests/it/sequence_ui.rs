@@ -1024,14 +1024,7 @@ impl Driver {
 fn timeline_toolbar_exposes_history_tools_and_opens_add_tracks() {
     let mut d = Driver::demo();
 
-    for id in [
-        "timeline.addTracks",
-        "timeline.undo",
-        "timeline.redo",
-        "timeline.tool.Selection",
-        "timeline.tool.Razor",
-        "timeline.tool.Hand",
-    ] {
+    for id in ["timeline.addTracks", "timeline.undo", "timeline.redo", "timeline.tool.Selection", "timeline.tool.Razor", "timeline.tool.Hand"] {
         assert!(d.has(id), "the Timeline toolbar should expose {id}");
     }
     for id in ["timeline.undo", "timeline.redo"] {
