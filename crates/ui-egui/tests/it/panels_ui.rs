@@ -114,6 +114,11 @@ fn creator_category_navigation_has_a_full_height_library_row() {
         category[3] >= 34.0,
         "the category control must have enough height for its icon and caption; got {category:?}"
     );
+    let import = d.expect_rect("creator.import");
+    assert!(
+        import[1] >= category[1] + category[3],
+        "the Media controls must start below the category row, not overlap it: category={category:?}, import={import:?}"
+    );
 
     assert!(d.has("creator.import"));
     assert!(d.has("project.importTop"), "the Project media toolbar has its own Import action");

@@ -613,13 +613,11 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         }
 
         if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
-            let creator_panel = members.iter().copied().find(|panel| panels::creator_library::is_library_panel(self.app, *panel));
-            if let Some(creator_panel) = creator_panel {
-                let header_panel = if panels::creator_library::is_library_panel(self.app, shown) { shown } else { creator_panel };
+            let has_creator_library = members.iter().any(|panel| panels::creator_library::is_library_panel(self.app, *panel));
+            if has_creator_library {
                 // The Creator category row is rendered in the library body, where it has
                 // enough vertical room for stacked icons and labels. Keep this native dock
                 // header at its normal compact height.
-                let _ = header_panel;
                 let other_panels: Vec<PanelKind> =
                     members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
                 for panel in other_panels {

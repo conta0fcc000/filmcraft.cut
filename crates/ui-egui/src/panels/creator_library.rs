@@ -207,8 +207,7 @@ fn choose_category(app: &mut FilmcraftApp, ctx: &egui::Context, category: Creato
     app.show_panel(category.panel());
 }
 
-/// Draws the creator-category buttons in the native dock group's header. The dock keeps
-/// ownership of the group, menu, drag handle and panel arrangement.
+/// Draws the creator-category buttons in their own full-height row above the library content.
 pub(crate) fn show_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind) {
     if let Some(category) = category_for_panel(app, panel) {
         app.ui.creator_category = category;
@@ -251,8 +250,8 @@ pub(crate) fn show_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel
     }
 }
 
-/// Draw the functional body of the selected native creator panel. Category navigation lives in
-/// the dock header above it, so it does not consume a second row of vertical space.
+/// Draw the functional body of the selected native creator panel. The category row occupies a
+/// dedicated strip at the top, and the native panel content starts below it.
 pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, rect: Rect) {
     if let Some(category) = category_for_panel(app, panel) {
         app.ui.creator_category = category;
@@ -265,23 +264,25 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     category_ui.set_clip_rect(category_rect.intersect(ui.clip_rect()));
     show_category_bar(app, &mut category_ui, panel);
 
-    let content_rect = Rect::from_min_max(pos2(body_rect.min.x, category_rect.max.y), body_rect.max);
+    // Reserve the category row before laying out the actual panel, including its Media and
+    // Audio side rails. Nothing in the panel body may paint over the icons or captions.
+    let panel_body_rect = Rect::from_min_max(pos2(body_rect.min.x, category_rect.max.y), body_rect.max);
     let content_rect = match app.ui.creator_category {
         CreatorCategory::Media => {
-            let rail_width = (body_rect.width() * 0.24).clamp(120.0, 148.0).min(body_rect.width() * 0.35);
-            let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
+            let rail_width = (panel_body_rect.width() * 0.24).clamp(120.0, 148.0).min(panel_body_rect.width() * 0.35);
+            let rail_rect = Rect::from_min_size(panel_body_rect.min, vec2(rail_width, panel_body_rect.height()));
             draw_project_rail(app, ui, panel, rail_rect);
-            Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
+            Rect::from_min_max(pos2(rail_rect.right(), panel_body_rect.top()), panel_body_rect.max)
         }
         CreatorCategory::Audio => {
-            let rail_width = (body_rect.width() * 0.24).clamp(120.0, 148.0).min(body_rect.width() * 0.35);
-            let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
+            let rail_width = (panel_body_rect.width() * 0.24).clamp(120.0, 148.0).min(panel_body_rect.width() * 0.35);
+            let rail_rect = Rect::from_min_size(panel_body_rect.min, vec2(rail_width, panel_body_rect.height()));
             draw_audio_rail(app, ui, panel, rail_rect);
-            Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
+            Rect::from_min_max(pos2(rail_rect.right(), panel_body_rect.top()), panel_body_rect.max)
         }
         // Text, Effects, Transitions, Filters and Adjustments already have category-native tabs,
-        // folders or browser controls, so they use the full library body.
-        _ => body_rect,
+        // folders or browser controls, so they use the full panel area below the category row.
+        _ => panel_body_rect,
     };
 
     let mut content = ui.new_child(UiBuilder::new().max_rect(content_rect).id_salt(("creator-library-content", panel.id())));
