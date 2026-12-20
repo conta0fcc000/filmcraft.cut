@@ -109,8 +109,14 @@ fn creator_category_navigation_has_a_full_height_library_row() {
     assert!(d.has("panel.tab.Source"));
     assert!(d.has("panel.menu.Properties"), "secondary inspector panels remain available through its native menu");
     assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
+    for id in ["creator.category.media", "creator.category.audio"] {
+        let category = d.expect_rect(id);
+        assert!(category[3] >= 52.0, "{id} needs room for its stacked icon and caption; got {category:?}");
+        let icon = d.row_icon(id).unwrap_or_else(|| panic!("{id} must expose a visible icon part"));
+        assert!(icon.height() >= 12.0, "{id} icon is clipped or too small: {icon:?}");
+        assert!(category.contains_rect(icon), "{id} icon must remain inside its category control: icon={icon:?}, category={category:?}");
+    }
     let category = d.expect_rect("creator.category.media");
-    assert!(category[3] >= 34.0, "the category control must have enough height for its icon and caption; got {category:?}");
     let import = d.expect_rect("creator.import");
     assert!(
         import[1] >= category[1] + category[3],

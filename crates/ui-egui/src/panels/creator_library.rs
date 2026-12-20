@@ -13,7 +13,7 @@ use crate::state::{CreatorCategory, Mode};
 
 use egui::{Rect, UiBuilder, pos2, vec2};
 
-const CREATOR_CATEGORY_BAR_HEIGHT: f32 = 58.0;
+const CREATOR_CATEGORY_BAR_HEIGHT: f32 = 76.0;
 
 impl CreatorCategory {
     fn label(self) -> String {
