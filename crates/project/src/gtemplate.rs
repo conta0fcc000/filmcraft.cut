@@ -624,6 +624,95 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             ],
         ));
     }
+    // Editorial title: an eyebrow, a clear headline and a supporting subtitle.
+    {
+        let mut eyebrow = text(1, "Eyebrow", "FIELD NOTES  /  2026", (960.0, 390.0), 32.0, "SemiBold");
+        set(&mut eyebrow, "align", ParamValue::Choice(1));
+        set(&mut eyebrow, "tracking", ParamValue::Float(180.0));
+        set(&mut eyebrow, "fill_color", rgb(0x38bdf8));
+
+        let mut title = text(2, "Title", "THE ART OF THE CUT", (960.0, 520.0), 112.0, "Bold");
+        set(&mut title, "align", ParamValue::Choice(1));
+        set(&mut title, "tracking", ParamValue::Float(18.0));
+
+        let mut subtitle = text(3, "Subtitle", "A short film about making things matter", (960.0, 650.0), 40.0, "Regular");
+        set(&mut subtitle, "align", ParamValue::Choice(1));
+        set(&mut subtitle, "fill_color", rgb(0xcbd5e1));
+
+        v.push(builtin(
+            "title-editorial",
+            "Title – Editorial",
+            "Titles",
+            "An editorial title with a small uppercase eyebrow, a strong headline and a supporting subtitle.",
+            6,
+            vec![eyebrow, title, subtitle],
+            vec![
+                ctl("eyebrow", "Eyebrow", 1, "text"),
+                ctl("title", "Title", 2, "text"),
+                ctl("subtitle", "Subtitle", 3, "text"),
+                ctl("accent", "Accent Color", 1, "fill_color"),
+                ctl("title_color", "Title Color", 2, "fill_color"),
+                ctl("font", "Font", 2, "font"),
+            ],
+        ));
+    }
+    // Framed title: a rounded shape and a separate title layer for independent editing.
+    {
+        let mut frame = shape(1, "Frame", 0, (960.0, 540.0), (1320.0, 230.0), 0x0f172a);
+        set(&mut frame, "corner_radius", ParamValue::Float(28.0));
+        set(&mut frame, "opacity", ParamValue::Float(92.0));
+
+        let mut title = text(2, "Title", "CHAPTER TWO", (960.0, 570.0), 98.0, "SemiBold");
+        set(&mut title, "align", ParamValue::Choice(1));
+        set(&mut title, "tracking", ParamValue::Float(70.0));
+        set(&mut title, "fill_color", rgb(0xffffff));
+
+        v.push(builtin(
+            "title-frame",
+            "Title – Frame",
+            "Titles",
+            "A centered headline on a rounded frame, with separately editable text and background.",
+            5,
+            vec![frame, title],
+            vec![
+                ctl("title", "Title", 2, "text"),
+                ctl("frame_color", "Frame Color", 1, "fill_color"),
+                ctl("text_color", "Text Color", 2, "fill_color"),
+                slider("frame_opacity", "Frame Opacity", 1, "opacity", 0.0, 100.0),
+                ctl("position", "Position", 2, "position"),
+            ],
+        ));
+    }
+    // Quote title: a quotation with a small attribution and a coloured side rule.
+    {
+        let mut quote = text(1, "Quote", "“Make every frame count.”", (1010.0, 500.0), 88.0, "Italic");
+        set(&mut quote, "align", ParamValue::Choice(1));
+        set(&mut quote, "fill_color", rgb(0xffffff));
+
+        let mut attribution = text(2, "Attribution", "A NOTE FROM THE EDITOR", (1010.0, 620.0), 34.0, "SemiBold");
+        set(&mut attribution, "align", ParamValue::Choice(1));
+        set(&mut attribution, "tracking", ParamValue::Float(100.0));
+        set(&mut attribution, "fill_color", rgb(0x94a3b8));
+
+        let mut rule = shape(3, "Accent Rule", 0, (350.0, 555.0), (10.0, 190.0), 0xf59e0b);
+
+        v.push(builtin(
+            "title-quote",
+            "Title – Quote",
+            "Titles",
+            "A quotation card with an attribution and a vertical accent rule.",
+            6,
+            vec![quote, attribution, rule],
+            vec![
+                ctl("quote", "Quote", 1, "text"),
+                ctl("attribution", "Attribution", 2, "text"),
+                ctl("quote_color", "Quote Color", 1, "fill_color"),
+                ctl("accent_color", "Accent Color", 3, "fill_color"),
+                ctl("font", "Font", 1, "font"),
+            ],
+        ));
+    }
+
     // End credits that roll from below the frame to above it.
     {
         let mut heading = text(1, "Heading", "CREDITS", (960.0, 160.0), 72.0, "Bold");
