@@ -83,10 +83,8 @@ fn project_details(app: &FilmcraftApp, ui: &mut egui::Ui) -> bool {
         }
     }
 
-    let modify = ui
-        .with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| Button::new(tl!("Modify")).automation_key("info.project.modify").show(ui).clicked())
-        .inner;
-    modify
+    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| Button::new(tl!("Modify")).automation_key("info.project.modify").show(ui).clicked())
+        .inner
 }
 
 /// Shows the selected item's metadata, sequence and UI statistics.
