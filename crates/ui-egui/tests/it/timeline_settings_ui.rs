@@ -10,6 +10,45 @@ driver! {
 }
 
 #[test]
+fn video_and_audio_track_heights_can_be_adjusted_independently() {
+    let mut d = Driver::demo();
+    let before = (d.app().ui.timeline.video_track_h, d.app().ui.timeline.audio_track_h);
+
+    d.click("timeline.toggle.settings");
+    assert!(d.has("timeline.settings.videoTrackHeight"));
+    assert!(d.has("timeline.settings.audioTrackHeight"));
+
+    let elements = d.ok("ui.elements", json!({"prefix": "timeline.settings.videoTrackHeight"}));
+    let rect = elements
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|element| element["id"] == "timeline.settings.videoTrackHeight")
+        .expect("video track height slider")
+        ["rect"]
+        .as_array()
+        .expect("slider rectangle");
+    let x = rect[0].as_f64().unwrap();
+    let y = rect[1].as_f64().unwrap();
+    let width = rect[2].as_f64().unwrap();
+    let height = rect[3].as_f64().unwrap();
+    d.ok(
+        "ui.drag",
+        json!({
+            "from": {"x": x + width * 0.35, "y": y + height * 0.8},
+            "to": {"x": x + width * 0.8, "y": y + height * 0.8},
+            "steps": 8
+        }),
+    );
+    d.frames(2);
+
+    let after = (d.app().ui.timeline.video_track_h, d.app().ui.timeline.audio_track_h);
+    assert!(after.0 > before.0, "video height increases through its slider: {after:?} vs {before:?}");
+    assert_eq!(after.1, before.1, "changing video height does not change audio height");
+    assert!(d.has("timeline.settings.audioTrackHeight"), "the popover remains open for a second adjustment");
+}
+
+#[test]
 fn display_settings_keep_toggles_open_and_expand_or_minimize_both_track_kinds() {
     let mut d = Driver::demo();
     let waveforms_before = d.app().ui.timeline.show_waveforms;
