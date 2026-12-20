@@ -39,7 +39,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: portable-windows-${{ github.event.pull_request.head.ref || github.ref }}
+  # Give each source commit its own slot so an older, slow build cannot block the release candidate.
+  group: portable-windows-${{ github.event.pull_request.head.sha || github.sha }}
   # Keep an active release build running when a newer commit arrives.
   # GitHub keeps only the newest pending run in this concurrency group.
   cancel-in-progress: false
