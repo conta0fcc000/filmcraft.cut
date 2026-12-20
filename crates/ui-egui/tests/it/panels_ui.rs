@@ -542,12 +542,15 @@ fn info_follows_the_timeline_item_and_keeps_sequence_information() {
     assert_eq!(d.label("info.item"), name, "the item header belongs to Info, not another panel");
     assert!(!d.label("info.sequence").is_empty());
     assert!(d.harness.query_all_by_label("Settings").next().is_some(), "Info keeps its lower sequence-information section");
-    let sequence = d.app().session.active_sequence().unwrap();
-    let (mut width, mut height) = (sequence.settings.width, sequence.settings.height);
+    let (sequence_width, sequence_height) = {
+        let sequence = d.app().session.active_sequence().unwrap();
+        (sequence.settings.width, sequence.settings.height)
+    };
+    let (mut width, mut height) = (sequence_width, sequence_height);
     while height != 0 {
         (width, height) = (height, width % height);
     }
-    assert_eq!(d.info_row("Aspect Ratio"), Some(format!("{}:{}", sequence.settings.width / width.max(1), sequence.settings.height / width.max(1))));
+    assert_eq!(d.info_row("Aspect Ratio"), Some(format!("{}:{}", sequence_width / width.max(1), sequence_height / width.max(1))));
     d.snapshot("panels-info-timeline-selection", None);
 }
 
