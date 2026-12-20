@@ -222,8 +222,18 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     d.ok("ui.click", json!({"id": "creator.category.stickers"}));
     d.frames(4);
     let sticker_items = d.ids("gfxTemplates.item.");
-    assert_eq!(sticker_items.len(), 10, "the original sticker collection is visible: {sticker_items:?}");
-    assert!(sticker_items.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()));
+    assert_eq!(sticker_items.len(), 16, "the expanded sticker collection is visible: {sticker_items:?}");
+    for id in [
+        "sticker-new",
+        "sticker-subscribe",
+        "sticker-like",
+        "sticker-bonus",
+        "sticker-limited",
+        "sticker-play",
+        "sticker-warning",
+    ] {
+        assert!(sticker_items.contains(&format!("gfxTemplates.item.builtin:{id}")), "{id} is in the sticker library: {sticker_items:?}");
+    }
     assert!(!sticker_items.contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
 
     d.exec("playhead.set", json!({"seconds": 300}));
