@@ -262,6 +262,9 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     let all_templates = d.ids("gfxTemplates.item.");
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:title-basic".to_string()), "{all_templates:?}");
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:lower-third-slab".to_string()), "{all_templates:?}");
+    for id in ["lower-third-broadcast", "lower-third-compact"] {
+        assert!(all_templates.contains(&format!("gfxTemplates.item.builtin:{id}")), "{id} is in the full library: {all_templates:?}");
+    }
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()), "{all_templates:?}");
 }
 
@@ -344,4 +347,37 @@ fn install_refused_shows_the_reason_on_the_status_bar() {
     let _ = std::fs::remove_file(&file);
     let msg = st["ui"]["status"].as_str().unwrap_or_default().to_lowercase();
     assert!(msg.contains("zip archive"), "the refused install left no visible reason: {:?}", st["ui"]["status"]);
+}
+
+
+/// Broadcast lower thirds use the real template pipeline and keep the speaker name editable.
+#[test]
+fn creator_broadcast_lower_third_places_and_edits_the_speaker_name() {
+    let mut d = Driver::demo("creator-broadcast-lower-third");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "creator.category.templates"}));
+    d.frames(4);
+
+    let id = "gfxTemplates.item.builtin:lower-third-broadcast";
+    assert!(d.has(id), "the Broadcast lower third is in the full template library");
+    d.ok("ui.click", json!({"id": id}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+
+    let clips = d.clips_named("Lower Third – Broadcast");
+    assert_eq!(clips.len(), 1, "the Broadcast lower third was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 5, "panel, accent, name, role and LIVE tag remain separate");
+    assert!(layers.iter().any(|layer| layer["text"] == "Alex Morgan"), "{graphic}");
+    assert!(layers.iter().any(|layer| layer["text"] == "LIVE"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.name"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "JORDAN LEE"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "JORDAN LEE"), "{edited}");
 }
