@@ -4,15 +4,17 @@
 
 .DESCRIPTION
   Produces, in $env:DIST (default: dist/release):
-    filmcraft-<version>-windows-<arch>.msi            per-machine installer (WiX v5)
     filmcraft-<version>-windows-<arch>-portable.zip   filmcraft.exe + filmcraft-cli.exe + portable.txt
+    filmcraft-<version>-windows-<arch>.msi            optional per-machine installer (WiX v5)
+
+  Use -PortableOnly for the ZIP distribution path when an MSI is not needed.
 
   The binaries link the C runtime statically (+crt-static), so neither the MSI nor the portable
   zip needs the Visual C++ redistributable. Signing is delegated to sign.ps1 (skipped with a
   warning when no signing secrets are set).
 
-  Needs: Rust (MSVC toolchain + the target), the Windows SDK (rc.exe, signtool.exe),
-  and WiX v5: dotnet tool install --global wix --version 5.0.2
+  Needs: Rust (MSVC toolchain + the target), the Windows SDK (rc.exe, signtool.exe).
+  WiX v5 is only needed when building the optional MSI.
 
 .EXAMPLE
   pwsh packaging/windows/package.ps1 -Arch x64
@@ -25,7 +27,8 @@ param(
   # Nightly: the isolated GUI-only channel (packaging/windows/nightly.ps1). -BuildOnly stops at
   # the unsigned intermediate, which is all that may be produced without the trusted signer.
   [switch] $Nightly,
-  [switch] $BuildOnly
+  [switch] $BuildOnly,
+  [switch] $PortableOnly
 )
 $ErrorActionPreference = 'Stop'
 if ($BuildOnly -and -not $Nightly) { throw '-BuildOnly is only for secret-free nightly compilation' }
@@ -113,33 +116,35 @@ Copy-Item (Join-Path $Bin 'filmcraft.exe'), (Join-Path $Bin 'filmcraft-cli.exe')
 
 & (Join-Path $PSScriptRoot 'sign.ps1') (Join-Path $Stage 'filmcraft.exe') (Join-Path $Stage 'filmcraft-cli.exe')
 
-# ---- font notices for the MSI ------------------------------------------------------------------
-# The portable ZIP already carries these notices; stage the complete files before MSI creation too.
-$Docs = Join-Path $Stage 'font-licences'
-New-Item -ItemType Directory -Force -Path $Docs | Out-Null
-$HasCraftFontLicences = 0
-if ($env:CRAFT_FONTS_DIR) {
-  foreach ($ofl in Get-ChildItem -Path (Join-Path $env:CRAFT_FONTS_DIR 'fonts\*\OFL.txt') -File -ErrorAction SilentlyContinue) {
-    Copy-Item -LiteralPath $ofl.FullName -Destination (Join-Path $Docs "OFL-$($ofl.Directory.Name).txt")
-    $HasCraftFontLicences = 1
+if (-not $PortableOnly) {
+  # ---- font notices for the MSI ------------------------------------------------------------------
+  # The portable ZIP already carries these notices; stage the complete files before MSI creation too.
+  $Docs = Join-Path $Stage 'font-licences'
+  New-Item -ItemType Directory -Force -Path $Docs | Out-Null
+  $HasCraftFontLicences = 0
+  if ($env:CRAFT_FONTS_DIR) {
+    foreach ($ofl in Get-ChildItem -Path (Join-Path $env:CRAFT_FONTS_DIR 'fonts\*\OFL.txt') -File -ErrorAction SilentlyContinue) {
+      Copy-Item -LiteralPath $ofl.FullName -Destination (Join-Path $Docs "OFL-$($ofl.Directory.Name).txt")
+      $HasCraftFontLicences = 1
+    }
   }
+  # ---- end font notices for the MSI --------------------------------------------------------------
+  
+  # ---- MSI ---------------------------------------------------------------------------------------
+  $Msi = Join-Path $Dist "filmcraft-$Version-windows-$Arch.msi"
+  Invoke-Native 'WiX UI extension' { wix extension add -g WixToolset.UI.wixext/5.0.2 }
+  Invoke-Native 'wix build' {
+    wix build (Join-Path $PSScriptRoot 'filmcraft.wxs') -arch $Arch -ext WixToolset.UI.wixext `
+      -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\filmcraft.ico')" `
+      -d "DocsDir=$Docs" -d "HasCraftFontLicences=$HasCraftFontLicences" `
+      -o $Msi
+  }
+  # Check the compiled scope, path and registration contract before signing.
+  & (Join-Path $PSScriptRoot 'check-install-policy.ps1') -MsiPath $Msi
+  # wix writes its debug symbols (.wixpdb) next to the MSI; keep them out of the release assets.
+  Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Msi, '.wixpdb'))
+  & (Join-Path $PSScriptRoot 'sign.ps1') $Msi
 }
-# ---- end font notices for the MSI --------------------------------------------------------------
-
-# ---- MSI ---------------------------------------------------------------------------------------
-$Msi = Join-Path $Dist "filmcraft-$Version-windows-$Arch.msi"
-Invoke-Native 'WiX UI extension' { wix extension add -g WixToolset.UI.wixext/5.0.2 }
-Invoke-Native 'wix build' {
-  wix build (Join-Path $PSScriptRoot 'filmcraft.wxs') -arch $Arch -ext WixToolset.UI.wixext `
-    -d "Version=$MsiVersion" -d "BinDir=$Stage" -d "IconPath=$(Join-Path $Root 'assets\app-icon\filmcraft.ico')" `
-    -d "DocsDir=$Docs" -d "HasCraftFontLicences=$HasCraftFontLicences" `
-    -o $Msi
-}
-# Check the compiled scope, path and registration contract before signing.
-& (Join-Path $PSScriptRoot 'check-install-policy.ps1') -MsiPath $Msi
-# wix writes its debug symbols (.wixpdb) next to the MSI; keep them out of the release assets.
-Remove-Item -Force -ErrorAction SilentlyContinue ([IO.Path]::ChangeExtension($Msi, '.wixpdb'))
-& (Join-Path $PSScriptRoot 'sign.ps1') $Msi
 
 # ---- portable zip ------------------------------------------------------------------------------
 $Portable = Join-Path $TargetDir "windows-package\filmcraft-$Version-windows-$Arch-portable"
@@ -173,4 +178,8 @@ if ($Arch -ne 'arm64' -or $HostArch -eq 'arm64') {
 } else {
   Write-Output "skipping filmcraft-cli --version: an $Arch build doesn't run on this $HostArch machine"
 }
-Get-Item $Msi, $Zip | Format-Table Name, Length
+if ($PortableOnly) {
+  Get-Item $Zip | Format-Table Name, Length
+} else {
+  Get-Item $Msi, $Zip | Format-Table Name, Length
+}

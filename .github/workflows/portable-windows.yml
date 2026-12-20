@@ -40,7 +40,9 @@ permissions:
 
 concurrency:
   group: portable-windows-${{ github.event.pull_request.head.ref || github.ref }}
-  cancel-in-progress: true
+  # Keep an active release build running when a newer commit arrives.
+  # GitHub keeps only the newest pending run in this concurrency group.
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -92,13 +94,6 @@ jobs:
           targets: ${{ steps.rust.outputs.targets }}
           components: ${{ steps.rust.outputs.components }}
 
-      - name: Install WiX 5.0.2
-        shell: pwsh
-        run: |
-          $tools = Join-Path $env:RUNNER_TEMP 'filmcraft-wix'
-          dotnet tool install --tool-path $tools wix --version 5.0.2
-          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
-          $tools | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Ensure compilation has no signing credentials
         shell: pwsh
@@ -121,10 +116,15 @@ jobs:
           Write-Output "Available disk space:"
           Get-PSDrive -Name C | Format-Table Name, Used, Free
 
-      - name: Compile FilmCraft binaries (verbose)
+      - name: Restore Cargo registry and Windows build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: filmcraft-windows-x64-stable
+
+      - name: Compile FilmCraft binaries
         shell: pwsh
         run: |
-          cargo build --release --locked -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target x86_64-pc-windows-msvc -vv
+          cargo build --release --locked --timings -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target x86_64-pc-windows-msvc
           if ($LASTEXITCODE -ne 0) { throw "Cargo build failed with exit code $LASTEXITCODE." }
 
           $bin = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc\release'
@@ -134,9 +134,9 @@ jobs:
             Get-Item -LiteralPath $path | Format-Table Name, Length, LastWriteTime
           }
 
-      - name: Package MSI and portable ZIP without rebuilding
+      - name: Package portable ZIP without rebuilding
         shell: pwsh
-        run: ./packaging/windows/package.ps1 -Arch x64 -SkipBuild
+        run: ./packaging/windows/package.ps1 -Arch x64 -SkipBuild -PortableOnly
 
       - name: Verify portable archive contents
         shell: pwsh
