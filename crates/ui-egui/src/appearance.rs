@@ -613,7 +613,7 @@ mod tests {
     fn editing_workspace_gets_room_for_stacked_creator_navigation_only() {
         let ctx = egui::Context::default();
         let mut app = FilmcraftApp::new(filmcraft_engine::Session::default(), &ctx);
-        let system = system_appearance(&ctx);
+        let system = craft::ui::runtime::env::system_appearance(&ctx);
 
         app.ui.mode = crate::state::Mode::Edit;
         app.ui.workspace = "Editing".into();
