@@ -265,7 +265,7 @@ fn browse(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
         match app.session.execute("graphics.template.apply", json!({"template": id})) {
             Ok(_) => {
                 app.ui.gfx_templates.tab = if app.ui.workspace == "Editing" { "browse" } else { "edit" }.into();
-            },
+            }
             Err(error) => app.ui.status = error.to_string(),
         }
     }

@@ -116,11 +116,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             // The Editing shell replaces the mode strip with a simple app mark and Menu,
             // as in the CapCut reference. The mark keeps the Home action one click away.
             if creator_editing {
-                let brand = Button::new("FilmCraft")
-                    .icon(IconId::new("home"))
-                    .variant(Variant::GHOST)
-                    .automation_key("header.home")
-                    .show(ui);
+                let brand = Button::new("FilmCraft").icon(IconId::new("home")).variant(Variant::GHOST).automation_key("header.home").show(ui);
                 if clicked(&brand) {
                     app.ui.mode = Mode::Home;
                 }
@@ -201,11 +197,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                 if clicked(&discord) {
                     crate::links::open(app, &ctx, crate::links::DISCORD);
                 }
-    
+
                 // Keep the native workspace manager and its Reset / Save / Edit actions.
-                let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter()
-                    .map(|action| CommandRef::new(format!("window.workspace.{action}")))
-                    .collect();
+                let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter().map(|action| CommandRef::new(format!("window.workspace.{action}"))).collect();
                 let switched = WorkspaceSwitcher::new(&app.workspaces)
                     .kind(SwitcherKind::CapsMark)
                     .actions(SwitcherActions::Inline)
@@ -216,7 +210,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                 if let Some(name) = switched {
                     app.set_workspace(&name);
                 }
-    
+
                 // Appearance follows the current theme and retains the native context menu.
                 let (icon, mode) = match app.theme.shown().mode {
                     Some(craft::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
@@ -224,19 +218,14 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                     _ => ("moon", tl!("Dark")),
                 };
                 let tip = format!("{}: {mode}", tl!("Appearance Mode"));
-                let appearance = IconButton::new(IconId::new(icon))
-                    .label(tip.clone())
-                    .tooltip(tip)
-                    .glyphs(GlyphRole::Header)
-                    .automation_key("header.appearance")
-                    .show(ui);
+                let appearance =
+                    IconButton::new(IconId::new(icon)).label(tip.clone()).tooltip(tip).glyphs(GlyphRole::Header).automation_key("header.appearance").show(ui);
                 let _ = craft::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance)
                     .show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
                 if clicked(&appearance) {
                     crate::panels::settings::cycle_appearance(app, &ctx);
                 }
             }
-
 
             quick_actions(app, ui, project_open, creator_editing);
             if !creator_editing {
