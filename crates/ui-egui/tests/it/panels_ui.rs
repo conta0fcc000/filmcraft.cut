@@ -99,16 +99,21 @@ fn every_panel_opens_from_the_window_menu() {
     }
 }
 
-/// The creator categories replace the library's truncated tabs in the Editing workspace,
-/// while the monitor and inspector retain selectable native-panel destinations.
+/// The creator categories occupy a dedicated full-height row above the library content,
+/// while the monitor and inspector retain their native panel destinations.
 #[test]
-fn creator_category_navigation_lives_in_the_dock_header() {
+fn creator_category_navigation_has_a_full_height_library_row() {
     let mut d = Driver::demo();
     assert!(d.has("creator.category.media"));
     assert!(d.has("creator.category.audio"));
     assert!(d.has("panel.tab.Source"));
-    assert!(d.has("panel.tab.EffectControls"));
+    assert!(d.has("panel.menu.Properties"), "secondary inspector panels remain available through its native menu");
     assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
+    let category = d.expect_rect("creator.category.media");
+    assert!(
+        category[3] >= 34.0,
+        "the category control must have enough height for its icon and caption; got {category:?}"
+    );
 
     assert!(d.has("creator.import"));
     assert!(d.has("project.importTop"), "the Project media toolbar has its own Import action");

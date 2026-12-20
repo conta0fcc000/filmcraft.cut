@@ -5,7 +5,6 @@ use craft::behavior::IconId;
 use craft::theme::{ControlSize, TypeRole, Variant};
 use craft::ui::buttons::{ActiveLook, Arrangement, Button, ToggleButton};
 use craft::ui::contract::{Bind, Props as _, Show as _};
-use craft::ui::docking::DockSizes;
 use craft::ui::primitives::IconSpec;
 
 use crate::FilmcraftApp;
@@ -13,6 +12,8 @@ use crate::dock::PanelKind;
 use crate::state::{CreatorCategory, Mode};
 
 use egui::{Rect, UiBuilder, pos2, vec2};
+
+const CREATOR_CATEGORY_BAR_HEIGHT: f32 = 58.0;
 
 impl CreatorCategory {
     fn label(self) -> String {
@@ -208,14 +209,21 @@ fn choose_category(app: &mut FilmcraftApp, ctx: &egui::Context, category: Creato
 
 /// Draws the creator-category buttons in the native dock group's header. The dock keeps
 /// ownership of the group, menu, drag handle and panel arrangement.
-pub(crate) fn show_header(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind) {
+pub(crate) fn show_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind) {
     if let Some(category) = category_for_panel(app, panel) {
         app.ui.creator_category = category;
     }
 
     let active = app.ui.creator_category;
     let mut chosen = None;
-    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(DockSizes::of_scope(ui).strip).show(
+    // This navigation row lives in the panel body, not the dock's compact title strip.
+    // Its dedicated height keeps both the icon and its caption fully visible at every scale.
+    ui.set_min_height(CREATOR_CATEGORY_BAR_HEIGHT);
+    egui::ScrollArea::horizontal()
+        .id_salt("creator-library-category-scroll")
+        .auto_shrink([false, false])
+        .max_height(CREATOR_CATEGORY_BAR_HEIGHT)
+        .show(
         ui,
         |ui| {
             ui.horizontal(|ui| {
@@ -251,6 +259,13 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     }
 
     let body_rect = rect;
+    let category_height = CREATOR_CATEGORY_BAR_HEIGHT.min(body_rect.height().max(0.0));
+    let category_rect = Rect::from_min_size(body_rect.min, vec2(body_rect.width(), category_height));
+    let mut category_ui = ui.new_child(UiBuilder::new().max_rect(category_rect).id_salt(("creator-category-bar", panel.id())));
+    category_ui.set_clip_rect(category_rect.intersect(ui.clip_rect()));
+    show_category_bar(app, &mut category_ui, panel);
+
+    let content_rect = Rect::from_min_max(pos2(body_rect.min.x, category_rect.max.y), body_rect.max);
     let content_rect = match app.ui.creator_category {
         CreatorCategory::Media => {
             let rail_width = (body_rect.width() * 0.24).clamp(120.0, 148.0).min(body_rect.width() * 0.35);
