@@ -6,8 +6,13 @@ use std::cell::RefCell;
 
 use craft::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use craft::menu::{Menu, MenuBar, MenuBarUi, Node};
+use craft::theme::variant::Tone;
+use craft::theme::{CustomVariant, Emphasis, RadiusStep, Tokens, VariantLook};
+use craft::ui::buttons::button::ButtonStyleKey;
 use craft::ui::buttons::{Button, IconButton};
 use craft::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, Sizing, Tracked, clicked};
+use craft::ui::patterns::dock::{SwitcherActions, SwitcherKind, WorkspaceSwitcher};
+use craft::ui::runtime::commands::CommandRef;
 use craft::ui::runtime::env::with_env;
 use craft::ui::shell::{Title, TitleBar, TitleCentre};
 use craft::ui::style::{GlyphRole, TypeRole, Variant};
@@ -59,6 +64,16 @@ impl DisplayOrder<usize> for ModeTabs {
 }
 
 impl ItemSource<usize> for ModeTabs {}
+
+/// The workspace commands of the switcher's list, after the workspaces themselves.
+const WORKSPACE_ACTIONS: [&str; 4] = ["reset", "saveChanges", "saveAs", "edit"];
+
+/// Discord's full-pill treatment, separate from the application's squarer controls.
+const DISCORD_PILL: CustomVariant = CustomVariant::new::<ButtonStyleKey>("filmcraft.discord-pill", discord_pill);
+
+fn discord_pill(tokens: &Tokens) -> VariantLook {
+    VariantLook::of(Emphasis::Solid, Tone::Accent, tokens).radius(RadiusStep::Full)
+}
 
 /// The workspace commands of the switcher's list, after the workspaces themselves. The ids are the
 /// automation keys' tails as well (`header.workspaces.<action>`).
@@ -160,6 +175,52 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             let mut guard = app.borrow_mut();
             let app: &mut FilmcraftApp = &mut guard;
             let ctx = ui.ctx().clone();
+
+            // Community link remains available on Home and inside projects.
+            let discord = Button::new("Discord")
+                .icon(IconId::new("chat"))
+                .variant(Variant::Custom(DISCORD_PILL))
+                .tooltip(tl!("Join the ArtCraft Discord (discord.gg/artcraft)").to_string())
+                .automation_key("header.discord")
+                .show(ui);
+            if clicked(&discord) {
+                crate::links::open(app, &ctx, crate::links::DISCORD);
+            }
+
+            // Keep the native workspace manager and its Reset / Save / Edit actions.
+            let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter()
+                .map(|action| CommandRef::new(format!("window.workspace.{action}")))
+                .collect();
+            let switched = WorkspaceSwitcher::new(&app.workspaces)
+                .kind(SwitcherKind::CapsMark)
+                .actions(SwitcherActions::Inline)
+                .commands(rows)
+                .automation_keys("header.workspaceName", "header.workspaces")
+                .show(ui)
+                .switched;
+            if let Some(name) = switched {
+                app.set_workspace(&name);
+            }
+
+            // Appearance follows the current theme and retains the native context menu.
+            let (icon, mode) = match app.theme.shown().mode {
+                Some(craft::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
+                Some(craft::theme::ModeChoice::Light) => ("sun", tl!("Light")),
+                _ => ("moon", tl!("Dark")),
+            };
+            let tip = format!("{}: {mode}", tl!("Appearance Mode"));
+            let appearance = IconButton::new(IconId::new(icon))
+                .label(tip.clone())
+                .tooltip(tip)
+                .glyphs(GlyphRole::Header)
+                .automation_key("header.appearance")
+                .show(ui);
+            let _ = craft::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance)
+                .show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
+            if clicked(&appearance) {
+                crate::panels::settings::cycle_appearance(app, &ctx);
+            }
+
             quick_actions(app, ui, project_open);
             let full = IconButton::new(IconId::new("maximize_2"))
                 .label(tl!("Full screen").to_string())
@@ -205,6 +266,29 @@ fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) 
     }
     if project_open || app.background_job_running() {
         progress_button(app, ui);
+    }
+
+    let search = IconButton::new(IconId::new("search"))
+        .label(tl!("Search").to_string())
+        .tooltip(if project_open { tl!("Search").to_string() } else { needs_project(tl!("Search")) })
+        .enabled(project_open)
+        .glyphs(GlyphRole::Header)
+        .automation_key("header.search")
+        .show(ui);
+    if project_open && clicked(&search) {
+        app.set_mode(Mode::Edit);
+        app.show_panel(crate::dock::PanelKind::Effects);
+    }
+
+    let volume = IconButton::new(IconId::new("volume"))
+        .label(tl!("Volume").to_string())
+        .tooltip(if project_open { tl!("Volume").to_string() } else { needs_project(tl!("Volume")) })
+        .enabled(project_open)
+        .glyphs(GlyphRole::Header)
+        .automation_key("header.volume")
+        .show(ui);
+    if project_open && clicked(&volume) {
+        app.ui.status = tl!("Master volume: use the Audio Track Mixer").into();
     }
 }
 

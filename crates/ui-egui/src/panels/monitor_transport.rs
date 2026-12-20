@@ -292,7 +292,9 @@ mod tests {
                     .then(|| egui::pos2(((bounds.x0 + bounds.x1) * 0.5) as f32, ((bounds.y0 + bounds.y1) * 0.5) as f32))
             })
         };
-        let saved = crate::state::MonitorView::default().transport_hidden;
+        // This test exercises an intentionally visible proxy control, then hides it explicitly.
+        // The first-run compact Program transport separately verifies that the default is hidden.
+        let saved: Vec<String> = vec![];
         for _ in 0..4 {
             frame(&saved, vec![]);
         }
