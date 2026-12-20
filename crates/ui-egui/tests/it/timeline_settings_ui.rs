@@ -20,15 +20,10 @@ fn video_and_audio_track_heights_can_be_adjusted_independently() {
     assert!(d.has("timeline.settings.audioTrackHeight"));
 
     let elements = d.ok("ui.elements", json!({"prefix": "timeline.settings.videoTrackHeight"}));
-    let rect = elements
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|element| element["id"] == "timeline.settings.videoTrackHeight")
-        .expect("video track height slider")
-        ["rect"]
-        .as_array()
-        .expect("slider rectangle");
+    let rect =
+        elements.as_array().unwrap().iter().find(|element| element["id"] == "timeline.settings.videoTrackHeight").expect("video track height slider")["rect"]
+            .as_array()
+            .expect("slider rectangle");
     let x = rect[0].as_f64().unwrap();
     let y = rect[1].as_f64().unwrap();
     let width = rect[2].as_f64().unwrap();
