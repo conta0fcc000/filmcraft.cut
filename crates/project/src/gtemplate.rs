@@ -597,7 +597,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut pill, "corner_radius", ParamValue::Float(66.0));
         set(&mut pill, "opacity", ParamValue::Float(94.0));
 
-        let mut dot = shape(2, "Accent Dot", 1, (130.0, 900.0), (26.0, 26.0), 0x22c55e);
+        let dot = shape(2, "Accent Dot", 1, (130.0, 900.0), (26.0, 26.0), 0x22c55e);
 
         let mut name = text(3, "Name", "ALEX MORGAN", (400.0, 875.0), 44.0, "Bold");
         set(&mut name, "fill_color", rgb(0xffffff));
