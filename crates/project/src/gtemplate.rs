@@ -548,6 +548,84 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             ],
         ));
     }
+    // Broadcast lower third: a dark nameplate, accent stripe and editable live tag.
+    {
+        let mut panel = shape(1, "Panel", 0, (520.0, 900.0), (940.0, 170.0), 0x0f172a);
+        set(&mut panel, "opacity", ParamValue::Float(92.0));
+
+        let mut accent = shape(2, "Accent", 0, (62.0, 900.0), (12.0, 170.0), 0x38bdf8);
+        set(&mut accent, "opacity", ParamValue::Float(100.0));
+
+        let mut name = text(3, "Name", "Alex Morgan", (170.0, 870.0), 58.0, "SemiBold");
+        set(&mut name, "fill_color", rgb(0xffffff));
+
+        let mut role = text(4, "Role", "HOST  /  INTERVIEW", (172.0, 936.0), 30.0, "Medium");
+        set(&mut role, "fill_color", rgb(0xcbd5e1));
+        set(&mut role, "tracking", ParamValue::Float(70.0));
+
+        let mut status = text(5, "Status", "LIVE", (900.0, 900.0), 30.0, "Bold");
+        set(&mut status, "align", ParamValue::Choice(1));
+        set(&mut status, "fill_color", rgb(0xffffff));
+        set(&mut status, "background", ParamValue::Bool(true));
+        set(&mut status, "background_color", rgb(0xdc2626));
+        set(&mut status, "background_opacity", ParamValue::Float(100.0));
+        set(&mut status, "background_size", ParamValue::Float(14.0));
+        set(&mut status, "background_radius", ParamValue::Float(8.0));
+
+        v.push(builtin(
+            "lower-third-broadcast",
+            "Lower Third – Broadcast",
+            "Lower Thirds",
+            "A broadcast-style nameplate with an accent stripe and an editable LIVE label.",
+            7,
+            vec![panel, accent, name, role, status],
+            vec![
+                ctl("name", "Name", 3, "text"),
+                ctl("role", "Role", 4, "text"),
+                ctl("status", "Status", 5, "text"),
+                ctl("panel_color", "Panel Color", 1, "fill_color"),
+                ctl("accent_color", "Accent Color", 2, "fill_color"),
+                ctl("status_color", "Status Color", 5, "background_color"),
+                ctl("font", "Font", 3, "font"),
+                slider("panel_opacity", "Panel Opacity", 1, "opacity", 0.0, 100.0),
+            ],
+        ));
+    }
+    // Compact lower third: a rounded pill for creators who need a restrained speaker label.
+    {
+        let mut pill = shape(1, "Pill", 0, (380.0, 900.0), (620.0, 132.0), 0x111827);
+        set(&mut pill, "corner_radius", ParamValue::Float(66.0));
+        set(&mut pill, "opacity", ParamValue::Float(94.0));
+
+        let mut dot = shape(2, "Accent Dot", 1, (130.0, 900.0), (26.0, 26.0), 0x22c55e);
+
+        let mut name = text(3, "Name", "ALEX MORGAN", (400.0, 875.0), 44.0, "Bold");
+        set(&mut name, "fill_color", rgb(0xffffff));
+        set(&mut name, "tracking", ParamValue::Float(28.0));
+
+        let mut role = text(4, "Role", "CREATIVE PRODUCER", (402.0, 930.0), 26.0, "Medium");
+        set(&mut role, "fill_color", rgb(0x94a3b8));
+        set(&mut role, "tracking", ParamValue::Float(80.0));
+
+        v.push(builtin(
+            "lower-third-compact",
+            "Lower Third – Compact",
+            "Lower Thirds",
+            "A compact speaker pill with a status dot, name and role on separate editable layers.",
+            6,
+            vec![pill, dot, name, role],
+            vec![
+                ctl("name", "Name", 3, "text"),
+                ctl("role", "Role", 4, "text"),
+                ctl("pill_color", "Pill Color", 1, "fill_color"),
+                ctl("dot_color", "Dot Color", 2, "fill_color"),
+                ctl("name_color", "Name Color", 3, "fill_color"),
+                ctl("show_dot", "Show Dot", 2, "enabled"),
+                ctl("font", "Font", 3, "font"),
+            ],
+        ));
+    }
+
     // A single text layer for a plain title.
     {
         let mut title = text(1, "Title", "Title", (960.0, 540.0), 156.0, "Regular");
@@ -694,7 +772,7 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         set(&mut attribution, "tracking", ParamValue::Float(100.0));
         set(&mut attribution, "fill_color", rgb(0x94a3b8));
 
-        let mut rule = shape(3, "Accent Rule", 0, (350.0, 555.0), (10.0, 190.0), 0xf59e0b);
+        let rule = shape(3, "Accent Rule", 0, (350.0, 555.0), (10.0, 190.0), 0xf59e0b);
 
         v.push(builtin(
             "title-quote",
