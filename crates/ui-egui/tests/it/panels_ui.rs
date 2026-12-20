@@ -110,10 +110,7 @@ fn creator_category_navigation_has_a_full_height_library_row() {
     assert!(d.has("panel.menu.Properties"), "secondary inspector panels remain available through its native menu");
     assert!(!d.has("panel.tab.Project"), "the native library tab strip is replaced");
     let category = d.expect_rect("creator.category.media");
-    assert!(
-        category[3] >= 34.0,
-        "the category control must have enough height for its icon and caption; got {category:?}"
-    );
+    assert!(category[3] >= 34.0, "the category control must have enough height for its icon and caption; got {category:?}");
     let import = d.expect_rect("creator.import");
     assert!(
         import[1] >= category[1] + category[3],

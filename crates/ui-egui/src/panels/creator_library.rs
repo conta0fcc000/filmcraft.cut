@@ -218,11 +218,7 @@ pub(crate) fn show_category_bar(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel
     // This navigation row lives in the panel body, not the dock's compact title strip.
     // Its dedicated height keeps both the icon and its caption fully visible at every scale.
     ui.set_min_height(CREATOR_CATEGORY_BAR_HEIGHT);
-    egui::ScrollArea::horizontal()
-        .id_salt("creator-library-category-scroll")
-        .auto_shrink([false, false])
-        .max_height(CREATOR_CATEGORY_BAR_HEIGHT)
-        .show(
+    egui::ScrollArea::horizontal().id_salt("creator-library-category-scroll").auto_shrink([false, false]).max_height(CREATOR_CATEGORY_BAR_HEIGHT).show(
         ui,
         |ui| {
             ui.horizontal(|ui| {
