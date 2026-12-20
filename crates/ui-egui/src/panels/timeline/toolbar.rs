@@ -215,19 +215,19 @@ pub(crate) fn settings(app: &mut FilmcraftApp, ui: &mut Ui, opener: &Response) {
             Divider::horizontal().show(ui);
             // Separate, directly adjustable heights make the Timeline denser without forcing
             // video and audio tracks to use the same size.
-            let mut video_height = app.ui.timeline.video_track_h;
-            Slider::new(Bind::bound(&mut video_height), MIN_TRACK_H..=MAX_TRACK_H)
+            let mut video_height = f64::from(app.ui.timeline.video_track_h);
+            Slider::new(Bind::bound(&mut video_height), f64::from(MIN_TRACK_H)..=f64::from(MAX_TRACK_H))
                 .label(tl!("Video Track Height"))
                 .automation_key("timeline.settings.videoTrackHeight")
                 .show(ui);
-            app.ui.timeline.video_track_h = video_height;
+            app.ui.timeline.video_track_h = video_height as f32;
 
-            let mut audio_height = app.ui.timeline.audio_track_h;
-            Slider::new(Bind::bound(&mut audio_height), MIN_TRACK_H..=MAX_TRACK_H)
+            let mut audio_height = f64::from(app.ui.timeline.audio_track_h);
+            Slider::new(Bind::bound(&mut audio_height), f64::from(MIN_TRACK_H)..=f64::from(MAX_TRACK_H))
                 .label(tl!("Audio Track Height"))
                 .automation_key("timeline.settings.audioTrackHeight")
                 .show(ui);
-            app.ui.timeline.audio_track_h = audio_height;
+            app.ui.timeline.audio_track_h = audio_height as f32;
 
             Divider::horizontal().show(ui);
             // The track-height actions read as plain menu rows, as production's.
