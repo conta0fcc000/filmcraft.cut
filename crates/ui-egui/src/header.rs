@@ -98,6 +98,7 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
     let title = Title::new(app.document_title());
     let project_open = app.project_open();
     let home = app.ui.mode == Mode::Home;
+    let creator_editing = app.ui.mode == Mode::Edit && app.ui.workspace == "Editing";
     let show_menu_bar = app.ui.show_menu_bar;
     // The start and the end of the bar run one after the other inside one bar pass, never nested,
     // and both edit the app.
@@ -112,17 +113,28 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
         |ui, _| {
             let mut guard = app.borrow_mut();
             let app: &mut FilmcraftApp = &mut guard;
-            // Home at the header's icon size, as the quick actions at the end (production's 14-point house), on while
-            // its page shows.
-            let house = IconButton::new(IconId::new("home"))
-                .label(tl!("Home").to_string())
-                .tooltip(tl!("Home").to_string())
-                .selected(home)
-                .glyphs(GlyphRole::Header)
-                .automation_key("header.home")
-                .show(ui);
-            if clicked(&house) {
-                app.ui.mode = Mode::Home;
+            // The Editing shell replaces the mode strip with a simple app mark and Menu,
+            // as in the CapCut reference. The mark keeps the Home action one click away.
+            if creator_editing {
+                let brand = Button::new("FilmCraft")
+                    .icon(IconId::new("home"))
+                    .variant(Variant::GHOST)
+                    .automation_key("header.home")
+                    .show(ui);
+                if clicked(&brand) {
+                    app.ui.mode = Mode::Home;
+                }
+            } else {
+                let house = IconButton::new(IconId::new("home"))
+                    .label(tl!("Home").to_string())
+                    .tooltip(tl!("Home").to_string())
+                    .selected(home)
+                    .glyphs(GlyphRole::Header)
+                    .automation_key("header.home")
+                    .show(ui);
+                if clicked(&house) {
+                    app.ui.mode = Mode::Home;
+                }
             }
             if show_menu_bar {
                 if cfg!(target_os = "macos") {
@@ -132,42 +144,44 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
                     MenuBarUi::new(&grouped).compact(true).icons(false).show(ui);
                 }
             }
-            let current = MODES.iter().position(|mode| *mode == app.ui.mode);
-            // The mode tabs are as wide as their titles, so the menus follow them and the title
-            // keeps the rest of the bar. They stand apart as large tabs, in the large regular type,
-            // above the menus beside them.
-            let mut strip = TabStrip::new(tl!("Mode").to_string()).kind(TabKind::Text).large().sizing(Sizing::Content);
-            // On Home no tab is the shown one.
-            if let Some(current) = current {
-                strip = strip.shown(current);
-            }
-            // The other modes' labels a step dimmer than the shown one's, lit under the pointer, as production's.
-            let tabs = with_env(
-                ui,
-                |overrides| {
-                    overrides.values.set(TextTabLook::Faint);
-                },
-                |ui| {
-                    strip.show_items(ui, &ModeTabs { project_open }, &mut |at, _| {
-                        let mode = MODES[*at];
-                        let label = match mode {
-                            Mode::Home => tl!("Home"),
-                            Mode::Import => tl!("Import"),
-                            Mode::Edit => tl!("Edit"),
-                            Mode::Export => tl!("Export"),
-                        };
-                        let tab = Tab::new(label.to_string()).text_role(TypeRole::BodyLarge).automation_key(format!("header.mode.{}", mode_key(mode)));
-                        if project_open { tab } else { tab.enabled(false).tooltip(needs_project(label)) }
-                    })
-                },
-            );
-            for event in tabs.response.events {
-                if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
-                    && project_open
-                    && let Some(at) = keys.into_iter().last()
-                {
-                    // `set_mode` stops the transports before Export, which only previews
-                    app.set_mode(MODES[at.min(MODES.len() - 1)]);
+            if !creator_editing {
+                let current = MODES.iter().position(|mode| *mode == app.ui.mode);
+                // The mode tabs are as wide as their titles, so the menus follow them and the title
+                // keeps the rest of the bar. They stand apart as large tabs, in the large regular type,
+                // above the menus beside them.
+                let mut strip = TabStrip::new(tl!("Mode").to_string()).kind(TabKind::Text).large().sizing(Sizing::Content);
+                // On Home no tab is the shown one.
+                if let Some(current) = current {
+                    strip = strip.shown(current);
+                }
+                // The other modes' labels a step dimmer than the shown one's, lit under the pointer, as production's.
+                let tabs = with_env(
+                    ui,
+                    |overrides| {
+                        overrides.values.set(TextTabLook::Faint);
+                    },
+                    |ui| {
+                        strip.show_items(ui, &ModeTabs { project_open }, &mut |at, _| {
+                            let mode = MODES[*at];
+                            let label = match mode {
+                                Mode::Home => tl!("Home"),
+                                Mode::Import => tl!("Import"),
+                                Mode::Edit => tl!("Edit"),
+                                Mode::Export => tl!("Export"),
+                            };
+                            let tab = Tab::new(label.to_string()).text_role(TypeRole::BodyLarge).automation_key(format!("header.mode.{}", mode_key(mode)));
+                            if project_open { tab } else { tab.enabled(false).tooltip(needs_project(label)) }
+                        })
+                    },
+                );
+                for event in tabs.response.events {
+                    if let CollectionEvent::Selection { change: SelectionChange::Set(keys), .. } = event
+                        && project_open
+                        && let Some(at) = keys.into_iter().last()
+                    {
+                        // `set_mode` stops the transports before Export, which only previews
+                        app.set_mode(MODES[at.min(MODES.len() - 1)]);
+                    }
                 }
             }
         },
@@ -176,61 +190,66 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
             let app: &mut FilmcraftApp = &mut guard;
             let ctx = ui.ctx().clone();
 
-            // Community link remains available on Home and inside projects.
-            let discord = Button::new("Discord")
-                .icon(IconId::new("chat"))
-                .variant(Variant::Custom(DISCORD_PILL))
-                .tooltip(tl!("Join the ArtCraft Discord (discord.gg/artcraft)").to_string())
-                .automation_key("header.discord")
-                .show(ui);
-            if clicked(&discord) {
-                crate::links::open(app, &ctx, crate::links::DISCORD);
+            if !creator_editing {
+                // Community link remains available on Home and inside projects.
+                let discord = Button::new("Discord")
+                    .icon(IconId::new("chat"))
+                    .variant(Variant::Custom(DISCORD_PILL))
+                    .tooltip(tl!("Join the ArtCraft Discord (discord.gg/artcraft)").to_string())
+                    .automation_key("header.discord")
+                    .show(ui);
+                if clicked(&discord) {
+                    crate::links::open(app, &ctx, crate::links::DISCORD);
+                }
+    
+                // Keep the native workspace manager and its Reset / Save / Edit actions.
+                let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter()
+                    .map(|action| CommandRef::new(format!("window.workspace.{action}")))
+                    .collect();
+                let switched = WorkspaceSwitcher::new(&app.workspaces)
+                    .kind(SwitcherKind::CapsMark)
+                    .actions(SwitcherActions::Inline)
+                    .commands(rows)
+                    .automation_keys("header.workspaceName", "header.workspaces")
+                    .show(ui)
+                    .switched;
+                if let Some(name) = switched {
+                    app.set_workspace(&name);
+                }
+    
+                // Appearance follows the current theme and retains the native context menu.
+                let (icon, mode) = match app.theme.shown().mode {
+                    Some(craft::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
+                    Some(craft::theme::ModeChoice::Light) => ("sun", tl!("Light")),
+                    _ => ("moon", tl!("Dark")),
+                };
+                let tip = format!("{}: {mode}", tl!("Appearance Mode"));
+                let appearance = IconButton::new(IconId::new(icon))
+                    .label(tip.clone())
+                    .tooltip(tip)
+                    .glyphs(GlyphRole::Header)
+                    .automation_key("header.appearance")
+                    .show(ui);
+                let _ = craft::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance)
+                    .show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
+                if clicked(&appearance) {
+                    crate::panels::settings::cycle_appearance(app, &ctx);
+                }
             }
 
-            // Keep the native workspace manager and its Reset / Save / Edit actions.
-            let rows: Vec<CommandRef> = WORKSPACE_ACTIONS.iter()
-                .map(|action| CommandRef::new(format!("window.workspace.{action}")))
-                .collect();
-            let switched = WorkspaceSwitcher::new(&app.workspaces)
-                .kind(SwitcherKind::CapsMark)
-                .actions(SwitcherActions::Inline)
-                .commands(rows)
-                .automation_keys("header.workspaceName", "header.workspaces")
-                .show(ui)
-                .switched;
-            if let Some(name) = switched {
-                app.set_workspace(&name);
-            }
 
-            // Appearance follows the current theme and retains the native context menu.
-            let (icon, mode) = match app.theme.shown().mode {
-                Some(craft::theme::ModeChoice::System) => ("monitor", tl!("Sync with system")),
-                Some(craft::theme::ModeChoice::Light) => ("sun", tl!("Light")),
-                _ => ("moon", tl!("Dark")),
-            };
-            let tip = format!("{}: {mode}", tl!("Appearance Mode"));
-            let appearance = IconButton::new(IconId::new(icon))
-                .label(tip.clone())
-                .tooltip(tip)
-                .glyphs(GlyphRole::Header)
-                .automation_key("header.appearance")
-                .show(ui);
-            let _ = craft::ui::menu::Menu::context(tl!("Appearance Mode"), &appearance)
-                .show(ui, |ui, _| crate::panels::settings::appearance_context_menu(app, ui));
-            if clicked(&appearance) {
-                crate::panels::settings::cycle_appearance(app, &ctx);
-            }
-
-            quick_actions(app, ui, project_open);
-            let full = IconButton::new(IconId::new("maximize_2"))
-                .label(tl!("Full screen").to_string())
-                .tooltip(tl!("Full screen").to_string())
-                .glyphs(GlyphRole::Header)
-                .automation_key("header.fullscreen")
-                .show(ui);
-            if clicked(&full) {
-                let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
-                ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
+            quick_actions(app, ui, project_open, creator_editing);
+            if !creator_editing {
+                let full = IconButton::new(IconId::new("maximize_2"))
+                    .label(tl!("Full screen").to_string())
+                    .tooltip(tl!("Full screen").to_string())
+                    .glyphs(GlyphRole::Header)
+                    .automation_key("header.fullscreen")
+                    .show(ui);
+                if clicked(&full) {
+                    let fullscreen = ctx.input(|i| i.viewport().fullscreen.unwrap_or(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(!fullscreen));
+                }
             }
         },
     );
@@ -247,7 +266,7 @@ fn needs_project(name: &str) -> String {
 
 /// The quick actions: Quick Export, Progress, Search and Volume. With no project open, Quick Export, Search and Volume
 /// show disabled and say why, and Progress shows only while a job runs.
-fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) {
+fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool, creator_editing: bool) {
     // CapCut's top-right primary action is a labelled Export button; the same Quick Export popover
     // and command remain behind it.
     let quick_open = app.ui.export.quick_open && project_open;
@@ -266,6 +285,12 @@ fn quick_actions(app: &mut FilmcraftApp, ui: &mut egui::Ui, project_open: bool) 
     }
     if project_open || app.background_job_running() {
         progress_button(app, ui);
+    }
+
+    // Search and master volume remain in the other workspaces. Editing keeps this
+    // header focused on the project title and its primary Export action.
+    if creator_editing {
+        return;
     }
 
     let search = IconButton::new(IconId::new("search"))

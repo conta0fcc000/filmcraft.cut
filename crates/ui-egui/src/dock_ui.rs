@@ -58,6 +58,8 @@ pub(crate) struct FilmSpecs {
     bin_titles: Vec<(u32, String)>,
     /// The code of the language the titles are in: the dock reads the specs again when it changes.
     language: String,
+    /// The default Editing workspace calls its contextual Properties panel "Details".
+    creator_editing: bool,
 }
 
 impl PanelSpecs<PanelKind> for FilmSpecs {
@@ -66,6 +68,7 @@ impl PanelSpecs<PanelKind> for FilmSpecs {
         let title = match (panel, &self.timeline_title) {
             (PanelKind::Timeline, Some(title)) => title.clone(),
             (PanelKind::Bin(n), _) if let Some(title) = bin_title(*n) => title,
+            (PanelKind::Properties, _) if self.creator_editing => crate::i18n::I18N.t(crate::i18n::lang(), "Details").to_string(),
             _ => crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string(),
         };
         // The video viewers float as document windows, say on a second display; the other panels
@@ -321,6 +324,10 @@ impl FilmcraftApp {
         let ctx = ui.ctx().clone();
         let open = self.open_sequences();
         let active = self.session.state.active_sequence.map(|id| id.0);
+        let creator_editing = self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing";
+        if self.dock_specs.creator_editing != creator_editing {
+            self.dock_specs.edit(|specs| specs.creator_editing = creator_editing);
+        }
         let timeline_title = open.is_empty().then(|| crate::sequence_tabs::label(&open, active));
         if self.dock_specs.timeline_title != timeline_title {
             self.dock_specs.edit(|specs| specs.timeline_title = timeline_title);
@@ -372,7 +379,7 @@ impl FilmcraftApp {
             .float_on_empty_drop(false)
             .title_bar_docks(false)
             .wheel_selects_tabs(true)
-            .titled_headers(self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing");
+            .titled_headers(creator_editing);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("filmcraft-dock-area"));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let focus = self.dock_focus_pass;

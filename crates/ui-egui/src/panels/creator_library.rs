@@ -253,13 +253,13 @@ pub(crate) fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, 
     let body_rect = rect;
     let content_rect = match app.ui.creator_category {
         CreatorCategory::Media => {
-            let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
+            let rail_width = (body_rect.width() * 0.24).clamp(120.0, 148.0).min(body_rect.width() * 0.35);
             let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
             draw_project_rail(app, ui, panel, rail_rect);
             Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)
         }
         CreatorCategory::Audio => {
-            let rail_width = (body_rect.width() * 0.20).clamp(88.0, 112.0).min(body_rect.width() * 0.35);
+            let rail_width = (body_rect.width() * 0.24).clamp(120.0, 148.0).min(body_rect.width() * 0.35);
             let rail_rect = Rect::from_min_size(body_rect.min, vec2(rail_width, body_rect.height()));
             draw_audio_rail(app, ui, panel, rail_rect);
             Rect::from_min_max(pos2(rail_rect.right(), body_rect.top()), body_rect.max)

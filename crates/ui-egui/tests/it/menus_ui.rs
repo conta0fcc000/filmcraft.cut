@@ -46,6 +46,27 @@ impl Driver {
     }
 }
 
+/// Editing uses the compact app shell shown in the CapCut reference.
+#[test]
+fn editing_creator_header_is_compact_and_export_focused() {
+    let mut d = Driver::demo();
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(3);
+
+    assert!(d.has("header.home"), "the FilmCraft brand remains a Home action");
+    assert!(d.has("header.menu"));
+    assert!(d.has("header.quickExport"));
+    assert!(!d.has("header.mode.import"));
+    assert!(!d.has("header.mode.edit"));
+    assert!(!d.has("header.mode.export"));
+    assert!(!d.has("header.discord"));
+    assert!(!d.has("header.workspaceName"));
+    assert!(!d.has("header.appearance"));
+    assert!(!d.has("header.search"));
+    assert!(!d.has("header.volume"));
+    assert!(!d.has("header.fullscreen"));
+}
+
 /// The compact header exposes one Menu dropdown while retaining the original menu sections and commands.
 #[test]
 fn compact_header_menu_preserves_the_original_menu_tree_and_promotes_export() {

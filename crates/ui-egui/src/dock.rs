@@ -197,7 +197,7 @@ pub fn bin_float_size() -> egui::Vec2 {
 
 /// The built-in Editing workspace's current layout generation. Each structural refresh preserves
 /// prior saved Editing arrangements as separate workspaces before replacing the default.
-const CREATOR_LAYOUT_VERSION: u8 = 3;
+const CREATOR_LAYOUT_VERSION: u8 = 4;
 
 /// Window ▸ Workspaces: the user's own workspaces and saved changes to the built-in ones, and the
 /// workspace in use (reopened at launch).
@@ -882,9 +882,11 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
         // contextual controls at right, and the Timeline across the lower workspace. The Source
         // viewer is a tab rather than a permanent fourth column, leaving the Program monitor wide.
         "Editing" => vsplit(
-            Ratio(0.55),
+            // Match the CapCut reference: a little over half-height for the working area,
+            // with a one-third-wide media library on the left.
+            Ratio(0.53),
             hsplit(
-                Ratio(0.25),
+                Ratio(0.33),
                 tabs(
                     &[
                         Project,
@@ -905,7 +907,8 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
                     ],
                     0,
                 ),
-                hsplit(Ratio(0.67), tabs(&[Program, Source], 0), tabs(&[Properties, EffectControls, Info, Metadata], 0)),
+                // Program and Source remain grouped; the right starts as one clean Details inspector.
+                hsplit(Ratio(0.63), tabs(&[Program, Source], 0), tabs(&[Properties], 0)),
             ),
             bottom_creator_editing(),
         ),
@@ -1122,20 +1125,21 @@ mod tests {
         let Some(Node::Split { axis: Axis::Y, size: SplitSize::Ratio(upper_height), first: upper, second: lower, .. }) = workspace("Editing").root else {
             panic!("Editing should place the upper workspace above the Timeline");
         };
-        assert!((0.5..0.65).contains(&upper_height), "the Timeline should have substantial height");
+        assert!((0.51..0.55).contains(&upper_height), "the Timeline should begin at about 53% of the window height");
 
         let Node::Split { axis: Axis::X, size: SplitSize::Ratio(library_width), first: library, second: center_and_inspector, .. } = *upper else {
             panic!("the upper workspace should give the creator library its own column");
         };
-        assert!((0.22..0.28).contains(&library_width), "the left library should use about one quarter of the upper workspace");
+        assert!((0.30..0.36).contains(&library_width), "the left library should use about one third of the upper workspace");
 
         let Node::Split { axis: Axis::X, size: SplitSize::Ratio(center_width), first: preview, second: inspector, .. } = *center_and_inspector else {
             panic!("the Program monitor and inspector should be the other two columns");
         };
+        assert!((0.58..0.68).contains(&center_width), "the monitor should use about 63% of the area right of the library");
         let monitor_share = (1.0 - library_width) * center_width;
         let inspector_share = (1.0 - library_width) * (1.0 - center_width);
-        assert!(monitor_share > inspector_share * 1.8, "the Program monitor should own the wide center area");
-        assert!((0.85..1.15).contains(&(inspector_share / library_width)), "the inspector and library should have similar widths");
+        assert!(monitor_share > inspector_share * 1.5, "the Program monitor should remain wider than the inspector");
+        assert!((0.65..0.85).contains(&(inspector_share / library_width)), "the inspector should be about three quarters of the library width");
 
         assert!(
             group_contains(
@@ -1164,8 +1168,12 @@ mod tests {
         assert!(group_shows(&preview, PanelKind::Program), "Program should be the initial monitor tab");
         assert!(!group_shows(&preview, PanelKind::Source), "Source should not take a permanent column");
 
-        assert!(group_contains(&inspector, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
-        assert!(group_shows(&inspector, PanelKind::Properties), "Properties should be the initial inspector tab");
+        assert!(group_contains(&inspector, &[PanelKind::Properties]));
+        assert!(group_shows(&inspector, PanelKind::Properties), "Details should be the initial inspector");
+        assert!(
+            !group_contains(&inspector, &[PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]),
+            "secondary panels stay available through the native panel menu instead of crowding the default Details inspector"
+        );
         assert!(!group_contains(&library, &[PanelKind::Properties, PanelKind::EffectControls, PanelKind::Info, PanelKind::Metadata]));
 
         let Node::Tabs { panels: timeline_panels, active, .. } = *lower else {
@@ -1349,7 +1357,7 @@ mod tests {
     }
 
     #[test]
-    fn creator_layout_v1_overrides_are_preserved_when_v3_default_layout_arrives() {
+    fn creator_layout_v3_overrides_are_preserved_when_v4_default_layout_arrives() {
         let prior = workspace("All Panels");
         let prefs = WorkspacePrefs {
             saved: vec![SavedWorkspace::new("Editing", &prior).unwrap()],
@@ -1357,7 +1365,7 @@ mod tests {
             last: Some(SavedWorkspace::new("Editing", &prior).unwrap()),
             lined_script_builtin: true,
             tools_width_fitted: true,
-            creator_layout_version: 1,
+            creator_layout_version: 3,
         };
 
         let migrated = WorkspacePrefs::from_set(&prefs.into_set(&builtin_set()));
