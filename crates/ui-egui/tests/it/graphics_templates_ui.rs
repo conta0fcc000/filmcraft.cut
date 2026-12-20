@@ -269,6 +269,38 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()), "{all_templates:?}");
 }
 
+/// A newly-added creator sticker uses the same real template pipeline: placement, two editable
+/// graphic layers, and a live text control in Essential Graphics ▸ Edit.
+#[test]
+fn creator_subscribe_sticker_places_and_edits_its_label() {
+    let mut d = Driver::demo("creator-subscribe-sticker");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "creator.category.stickers"}));
+    d.frames(4);
+
+    let id = "gfxTemplates.item.builtin:sticker-subscribe";
+    assert!(d.has(id), "the Subscribe sticker is in the creator library");
+    d.ok("ui.click", json!({"id": id}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+
+    let clips = d.clips_named("Sticker – Subscribe");
+    assert_eq!(clips.len(), 1, "the Subscribe sticker was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 2, "badge and label stay independently editable");
+    assert!(layers.iter().any(|layer| layer["text"] == "SUB NOW"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.label"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "FOLLOW"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "FOLLOW"), "{edited}");
+}
+
 /// #611: installing a file FilmCraft refuses (a ZIP — EffectCraft's template package renamed
 /// to .fcgt) from the Browse panel must say why on the status bar, not do nothing.
 #[test]
