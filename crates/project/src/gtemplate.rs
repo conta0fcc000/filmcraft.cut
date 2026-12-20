@@ -777,6 +777,12 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         make_sticker("sticker-hot", "Sticker – Hot", "HOT", 2, 0xf97316, 0.0, 12.0),
         make_sticker("sticker-verified", "Sticker – Verified", "VERIFIED", 1, 0x16a34a, 0.0, 0.0),
         make_sticker("sticker-alert", "Sticker – Alert", "!", 2, 0xb91c1c, 0.0, 3.0),
+        make_sticker("sticker-subscribe", "Sticker – Subscribe", "SUB NOW", 0, 0xdc2626, 74.0, 0.0),
+        make_sticker("sticker-like", "Sticker – Like", "LIKE", 2, 0x2563eb, 0.0, 10.0),
+        make_sticker("sticker-bonus", "Sticker – Bonus", "BONUS", 1, 0x15803d, 26.0, 0.0),
+        make_sticker("sticker-limited", "Sticker – Limited", "LIMITED", 2, 0x6d28d9, 0.0, 12.0),
+        make_sticker("sticker-play", "Sticker – Play", "PLAY", 1, 0x1e293b, 26.0, 0.0),
+        make_sticker("sticker-warning", "Sticker – Warning", "WARNING", 2, 0xb45309, 0.0, 3.0),
     ]);
 
     v
@@ -808,8 +814,8 @@ mod tests {
             assert!(all.iter().any(|t| t.category == cat), "{cat}");
         }
         assert!(
-            all.iter().filter(|template| template.category == "Stickers").count() >= 10,
-            "the built-in Sticker library should offer at least ten editable designs"
+            all.iter().filter(|template| template.category == "Stickers").count() >= 16,
+            "the built-in Sticker library should offer at least sixteen editable designs"
         );
         for t in all {
             t.validate().unwrap_or_else(|e| panic!("{}: {e}", t.name));
