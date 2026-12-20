@@ -13,10 +13,12 @@ use craft::ui::layout_components::Stack;
 use craft::ui::popover::Popover;
 use craft::ui::primitives::IconSpec;
 use craft::ui::runtime::env::Env;
+use craft::ui::value_drag::Slider;
 use egui::{Response, Ui};
 use serde_json::json;
 
 use crate::FilmcraftApp;
+use crate::panels::keyboard::{MAX_TRACK_H, MIN_TRACK_H};
 use crate::state::Tool;
 
 /// Opens the existing Add Tracks dialog from the timeline toolbar.
@@ -210,6 +212,23 @@ pub(crate) fn settings(app: &mut FilmcraftApp, ui: &mut Ui, opener: &Response) {
             if shown.value().is_some() {
                 run(app, "sequence.showDuplicateFrameMarkers", json!({"on": duplicates}));
             }
+            Divider::horizontal().show(ui);
+            // Separate, directly adjustable heights make the Timeline denser without forcing
+            // video and audio tracks to use the same size.
+            let mut video_height = app.ui.timeline.video_track_h;
+            Slider::new(Bind::bound(&mut video_height), MIN_TRACK_H..=MAX_TRACK_H)
+                .label(tl!("Video Track Height"))
+                .automation_key("timeline.settings.videoTrackHeight")
+                .show(ui);
+            app.ui.timeline.video_track_h = video_height;
+
+            let mut audio_height = app.ui.timeline.audio_track_h;
+            Slider::new(Bind::bound(&mut audio_height), MIN_TRACK_H..=MAX_TRACK_H)
+                .label(tl!("Audio Track Height"))
+                .automation_key("timeline.settings.audioTrackHeight")
+                .show(ui);
+            app.ui.timeline.audio_track_h = audio_height;
+
             Divider::horizontal().show(ui);
             // The track-height actions read as plain menu rows, as production's.
             let expand = Button::new(tl!("Expand All Tracks")).variant(Variant::GHOST).automation_key("timeline.settings.expandAll").show(ui);
