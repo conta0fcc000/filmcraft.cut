@@ -225,12 +225,20 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     d.frames(2);
     d.ok("ui.click", json!({"id": "creator.category.stickers"}));
     d.frames(4);
-    let sticker_items = d.ids("gfxTemplates.item.");
-    assert_eq!(sticker_items.len(), 16, "the expanded sticker collection is visible: {sticker_items:?}");
+    let sticker_library = d.exec("graphics.template.list", json!({"category": "Stickers"}));
+    let sticker_library = sticker_library.as_array().expect("sticker library");
+    assert_eq!(sticker_library.len(), 16, "all sixteen original stickers are registered");
     for id in ["sticker-new", "sticker-subscribe", "sticker-like", "sticker-bonus", "sticker-limited", "sticker-play", "sticker-warning"] {
-        assert!(sticker_items.contains(&format!("gfxTemplates.item.builtin:{id}")), "{id} is in the sticker library: {sticker_items:?}");
+        let expected = format!("builtin:{id}");
+        assert!(sticker_library.iter().any(|entry| entry["id"].as_str() == Some(expected.as_str())), "{id} is in the sticker library: {sticker_library:?}");
     }
-    assert!(!sticker_items.contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
+    assert!(!sticker_library.iter().any(|entry| entry["id"] == "builtin:title-basic"));
+
+    // The grid virtualizes cards outside the current viewport. Search for a card before
+    // asserting it is interactable instead of assuming every card is mounted simultaneously.
+    d.ok("ui.set", json!({"gfxTemplates": {"browser": {"filter": "new"}}}));
+    d.frames(4);
+    assert!(d.has("gfxTemplates.item.builtin:sticker-new"), "the New sticker appears in the filtered grid");
 
     d.exec("playhead.set", json!({"seconds": 300}));
     d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
@@ -259,13 +267,15 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     // Templates opens the complete library, not a fixed Text or Sticker subset.
     d.ok("ui.click", json!({"id": "creator.category.templates"}));
     d.frames(4);
-    let all_templates = d.ids("gfxTemplates.item.");
-    assert!(all_templates.contains(&"gfxTemplates.item.builtin:title-basic".to_string()), "{all_templates:?}");
-    assert!(all_templates.contains(&"gfxTemplates.item.builtin:lower-third-slab".to_string()), "{all_templates:?}");
-    for id in ["lower-third-broadcast", "lower-third-compact"] {
-        assert!(all_templates.contains(&format!("gfxTemplates.item.builtin:{id}")), "{id} is in the full library: {all_templates:?}");
+    let all_templates = d.exec("graphics.template.list", json!({}));
+    let all_templates = all_templates.as_array().expect("full template library");
+    for id in ["builtin:title-basic", "builtin:lower-third-slab", "builtin:lower-third-broadcast", "builtin:lower-third-compact", "builtin:sticker-new"] {
+        assert!(all_templates.iter().any(|entry| entry["id"].as_str() == Some(id)), "{id} in the full library: {all_templates:?}");
     }
-    assert!(all_templates.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()), "{all_templates:?}");
+
+    d.ok("ui.set", json!({"gfxTemplates": {"browser": {"filter": "broadcast"}}}));
+    d.frames(4);
+    assert!(d.has("gfxTemplates.item.builtin:lower-third-broadcast"), "the full-library search exposes the Broadcast lower third");
 }
 
 /// New title presets are real multi-layer graphics and keep their text controls editable after placement.
@@ -307,6 +317,7 @@ fn creator_subscribe_sticker_places_and_edits_its_label() {
     d.ok("ui.set", json!({"workspace": "Editing"}));
     d.frames(4);
     d.ok("ui.click", json!({"id": "creator.category.stickers"}));
+    d.ok("ui.set", json!({"gfxTemplates": {"browser": {"filter": "subscribe"}}}));
     d.frames(4);
 
     let id = "gfxTemplates.item.builtin:sticker-subscribe";

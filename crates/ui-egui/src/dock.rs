@@ -1189,14 +1189,16 @@ mod tests {
         }
     }
 
-    /// The built-in workspaces keep their utility rails at fixed widths; other groups resize.
+    /// Workspaces keep only the utility rails they actually use at fixed widths.
     #[test]
     fn workspaces_fix_only_their_utility_rails() {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
             let expected = if w == "Editing" {
-                vec![SplitSize::FixedFirst(TOOLS_WIDTH)]
+                // Creator Editing opens Tools from the Timeline toolbar and keeps Audio Meters
+                // as a secondary Timeline tab, so neither consumes a fixed-width rail.
+                vec![]
             } else {
                 vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
             };

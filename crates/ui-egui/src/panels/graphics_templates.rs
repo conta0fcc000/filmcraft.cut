@@ -144,6 +144,15 @@ pub fn essential_graphics(app: &mut FilmcraftApp, ui: &mut egui::Ui, rect: Rect)
     let current = usize::from(tab == "edit");
     let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("essential-graphics"));
     Panel::new(tl!("Essential Graphics").to_string()).show(&mut child, |ui, _| {
+        // Creator Editing already has a dedicated Properties inspector on the right. Keep the
+        // left-hand library in Browse mode so template controls are not rendered twice and the
+        // category rail remains the primary navigation.
+        if app.ui.workspace == "Editing" {
+            app.ui.gfx_templates.tab = "browse".into();
+            browse(app, ui);
+            return;
+        }
+
         // Production's shown Browse or Edit tab was semibold over an accent underline: the accent text-tab look,
         // scoped to this strip.
         let strip = TabStrip::new(tl!("Essential Graphics").to_string()).kind(TabKind::Text).width(craft::ui::tabs::TabWidth::Even);
@@ -254,7 +263,9 @@ fn browse(app: &mut FilmcraftApp, ui: &mut egui::Ui) {
     }
     if let Some(id) = apply {
         match app.session.execute("graphics.template.apply", json!({"template": id})) {
-            Ok(_) => app.ui.gfx_templates.tab = "edit".into(),
+            Ok(_) => {
+                app.ui.gfx_templates.tab = if app.ui.workspace == "Editing" { "browse" } else { "edit" }.into();
+            },
             Err(error) => app.ui.status = error.to_string(),
         }
     }
