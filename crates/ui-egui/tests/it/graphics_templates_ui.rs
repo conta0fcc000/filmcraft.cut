@@ -370,10 +370,7 @@ fn creator_broadcast_lower_third_places_and_edits_the_speaker_name() {
     let graphic = d.exec("graphics.list", json!({"clip": clip}));
     let layers = graphic["layers"].as_array().expect("graphic layers");
     assert_eq!(layers.len(), 5, "panel, accent, name, role and LIVE tag remain separate");
-    assert!(
-        layers.iter().any(|layer| layer["text"] == "Alex Morgan"),
-        "{graphic}"
-    );
+    assert!(layers.iter().any(|layer| layer["text"] == "Alex Morgan"), "{graphic}");
     assert!(layers.iter().any(|layer| layer["text"] == "LIVE"), "{graphic}");
 
     d.ok("ui.click", json!({"id": "gfxTemplates.control.name"}));
