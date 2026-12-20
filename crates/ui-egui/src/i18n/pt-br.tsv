@@ -1250,6 +1250,8 @@
 	Head and Tail	Início e fim
 	Continuous	Contínuas
 	Show Audio Waveform	Mostrar forma de onda de áudio
+	Video Track Height	Altura da faixa de vídeo
+	Audio Track Height	Altura da faixa de áudio
 	Expand All Tracks	Expandir todas as faixas
 	Minimize All Tracks	Minimizar todas as faixas
 	Unrendered: should play back in real time	Não renderizado: deve reproduzir em tempo real
