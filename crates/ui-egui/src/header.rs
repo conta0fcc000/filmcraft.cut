@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use craft::behavior::{DisplayOrder, IconId, ItemSource, SelectionChange};
 use craft::menu::{Menu, MenuBar, MenuBarUi, Node};
 use craft::ui::buttons::{Button, IconButton};
-use craft::ui::contract::{BodyCx, CollectionEvent, MemoProps as _, PopupKind, Props as _, Show as _, ShowCollection as _, Sizing, Tracked, clicked};
+use craft::ui::contract::{BodyCx, CollectionEvent, PopupKind, Props as _, Show as _, ShowCollection as _, Sizing, Tracked, clicked};
 use craft::ui::runtime::env::with_env;
 use craft::ui::shell::{Title, TitleBar, TitleCentre};
 use craft::ui::style::{GlyphRole, TypeRole, Variant};
