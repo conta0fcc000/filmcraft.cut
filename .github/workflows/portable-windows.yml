@@ -39,8 +39,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: portable-windows-${{ github.run_id }}
-  cancel-in-progress: false
+  group: portable-windows-${{ github.event.pull_request.head.ref || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
@@ -52,6 +52,8 @@ jobs:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: 0
       CARGO_TARGET_DIR: target
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       DIST: ${{ github.workspace }}/dist/portable
       CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
       CRAFT_FONTS_REQUIRED: "1"
