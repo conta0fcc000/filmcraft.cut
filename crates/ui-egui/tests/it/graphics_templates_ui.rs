@@ -214,7 +214,11 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     // Text opens the actual title templates.
     d.ok("ui.click", json!({"id": "creator.category.text"}));
     d.frames(4);
-    assert!(d.ids("gfxTemplates.item.").contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
+    let title_items = d.ids("gfxTemplates.item.");
+    assert!(title_items.contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
+    for id in ["title-editorial", "title-frame", "title-quote"] {
+        assert!(title_items.contains(&format!("gfxTemplates.item.builtin:{id}")), "{id} is in the Text library: {title_items:?}");
+    }
 
     // A selection from Text must not survive when the library switches to Stickers.
     d.ok("ui.click", json!({"id": "gfxTemplates.item.builtin:title-basic"}));
@@ -267,6 +271,37 @@ fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:title-basic".to_string()), "{all_templates:?}");
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:lower-third-slab".to_string()), "{all_templates:?}");
     assert!(all_templates.contains(&"gfxTemplates.item.builtin:sticker-new".to_string()), "{all_templates:?}");
+}
+
+/// New title presets are real multi-layer graphics and keep their text controls editable after placement.
+#[test]
+fn creator_editorial_title_places_and_edits_its_headline() {
+    let mut d = Driver::demo("creator-editorial-title");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "creator.category.text"}));
+    d.frames(4);
+
+    let id = "gfxTemplates.item.builtin:title-editorial";
+    assert!(d.has(id), "the Editorial title is in the Text library");
+    d.ok("ui.click", json!({"id": id}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+
+    let clips = d.clips_named("Title – Editorial");
+    assert_eq!(clips.len(), 1, "the Editorial title was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 3, "eyebrow, headline and subtitle remain independent");
+    assert!(layers.iter().any(|layer| layer["text"] == "THE ART OF THE CUT"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.title"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "NEW HEADLINE"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "NEW HEADLINE"), "{edited}");
 }
 
 /// A newly-added creator sticker uses the same real template pipeline: placement, two editable
