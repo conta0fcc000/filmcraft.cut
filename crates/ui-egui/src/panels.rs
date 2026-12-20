@@ -11,6 +11,7 @@ pub mod clip_dialogs;
 pub mod clip_mismatch;
 pub mod color_dialogs;
 pub(crate) mod command_forms;
+pub(crate) mod creator_library;
 pub mod dialogs;
 pub mod effect_controls;
 pub mod effects;
@@ -176,6 +177,14 @@ pub fn left_text(d: std::time::Duration) -> String {
 }
 
 pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui::Rect) {
+    if creator_library::is_library_panel(app, p) {
+        creator_library::show(app, ui, p, rect);
+    } else {
+        show_native(app, ui, p, rect);
+    }
+}
+
+pub(crate) fn show_native(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui::Rect) {
     match p {
         PanelKind::Program if slip_monitor::active(app) => slip_monitor::show(app, ui, rect),
         PanelKind::Program if !app.session.state.edit_points.is_empty() => trim_monitor::show(app, ui, rect),
@@ -196,7 +205,9 @@ pub fn show(app: &mut FilmcraftApp, ui: &mut egui::Ui, p: PanelKind, rect: egui:
         PanelKind::LumetriColor => lumetri::show(app, ui, rect),
         PanelKind::Properties if graphics::graphic_selected(app) => graphics::properties(app, ui, rect),
         PanelKind::Properties if text::caption_selected(app) => text::caption_properties(app, ui, rect),
-        PanelKind::Properties => effect_controls::properties_panel(app, ui, rect),
+        PanelKind::Properties if !effect_controls::selected_clips(app).is_empty() => effect_controls::properties_panel(app, ui, rect),
+        // With no clip, graphic or caption selected, the inspector shows item/sequence details instead of an empty panel.
+        PanelKind::Properties => info::show(app, ui),
         PanelKind::EssentialGraphics => graphics_templates::essential_graphics(app, ui, rect),
         PanelKind::History => misc::history(app, ui, rect),
         PanelKind::Markers => misc::markers(app, ui, rect),

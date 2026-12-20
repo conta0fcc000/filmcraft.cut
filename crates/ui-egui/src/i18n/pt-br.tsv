@@ -1250,6 +1250,8 @@
 	Head and Tail	Início e fim
 	Continuous	Contínuas
 	Show Audio Waveform	Mostrar forma de onda de áudio
+	Video Track Height	Altura da faixa de vídeo
+	Audio Track Height	Altura da faixa de áudio
 	Expand All Tracks	Expandir todas as faixas
 	Minimize All Tracks	Minimizar todas as faixas
 	Unrendered: should play back in real time	Não renderizado: deve reproduzir em tempo real
@@ -2821,6 +2823,9 @@
 	Clip Overlap:	Sobreposição de clipes:
 	Frames per Still:	Quadros por imagem estática:
 	Transitions	Transições
+	Filters	Filtros
+	Stickers	Adesivos
+	Templates	Modelos
 	Apply Default Audio Transition	Aplicar a transição de áudio padrão
 	Apply Default Video Transition	Aplicar a transição de vídeo padrão
 	Ignore Options	Opções de omissão
@@ -2996,6 +3001,7 @@
 	Click to zoom in; Opt-click to zoom out.	Clique para ampliar; Opt+clique para reduzir.
 	FilmCraft hit an error	O FilmCraft encontrou um erro
 	Details: {path}	Detalhes: {path}
+	Details	Detalhes
 	Opened {url}	{url} aberto
 	(empty)	(vazio)
 	Step Back 1 Frame	Voltar 1 quadro

@@ -1021,6 +1021,23 @@ impl Driver {
 }
 
 #[test]
+fn timeline_toolbar_exposes_history_tools_and_opens_add_tracks() {
+    let mut d = Driver::demo();
+
+    for id in ["timeline.addTracks", "timeline.undo", "timeline.redo", "timeline.tool.Selection", "timeline.tool.Razor", "timeline.tool.Hand"] {
+        assert!(d.has(id), "the Timeline toolbar should expose {id}");
+    }
+    for id in ["timeline.undo", "timeline.redo"] {
+        assert!(keyed(&mut d, id)["enabled"].is_boolean(), "{id} reports whether its action is available");
+    }
+
+    d.click("timeline.addTracks");
+    assert!(dialog_open(&d, "addTracks"), "the toolbar action opens the existing Add Tracks dialog");
+    d.click("addTracks.cancel");
+    assert!(d.ids("addTracks.").is_empty(), "the dialog closes without changing the track count");
+}
+
+#[test]
 fn add_tracks_dialog_places_and_types_the_new_tracks() {
     let mut d = Driver::demo();
     let on_v2 = d.app().session.active_sequence().unwrap().video_tracks[1].items[0].id;

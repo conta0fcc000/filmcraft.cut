@@ -11,7 +11,8 @@ use std::sync::Arc;
 use craft::behavior::DockSide;
 use craft::behavior::dock::{Action, Layout, Node, Permissions};
 use craft::host::target::WindowKind;
-use craft::ui::contract::{Bind, BodyCx, Tracked};
+use craft::ui::buttons::ToggleButton;
+use craft::ui::contract::{Bind, BodyCx, Props as _, Show as _, Tracked};
 use craft::ui::docking::{
     DividerKind, DockCommands, DockConfig, DockEvent, DockPanels, DockScene, DockSizes, DockTo, DragUnit, FloatSpace, HeaderPlace, PanelSpec, PanelSpecs,
     SourceKind, actions, move_actions,
@@ -57,6 +58,8 @@ pub(crate) struct FilmSpecs {
     bin_titles: Vec<(u32, String)>,
     /// The code of the language the titles are in: the dock reads the specs again when it changes.
     language: String,
+    /// The default Editing workspace calls its contextual Properties panel "Details".
+    creator_editing: bool,
 }
 
 impl PanelSpecs<PanelKind> for FilmSpecs {
@@ -65,6 +68,7 @@ impl PanelSpecs<PanelKind> for FilmSpecs {
         let title = match (panel, &self.timeline_title) {
             (PanelKind::Timeline, Some(title)) => title.clone(),
             (PanelKind::Bin(n), _) if let Some(title) = bin_title(*n) => title,
+            (PanelKind::Properties, _) if self.creator_editing => crate::i18n::I18N.t(crate::i18n::lang(), "Details").to_string(),
             _ => crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string(),
         };
         // The video viewers float as document windows, say on a second display; the other panels
@@ -320,6 +324,10 @@ impl FilmcraftApp {
         let ctx = ui.ctx().clone();
         let open = self.open_sequences();
         let active = self.session.state.active_sequence.map(|id| id.0);
+        let creator_editing = self.ui.mode == crate::state::Mode::Edit && self.ui.workspace == "Editing";
+        if self.dock_specs.creator_editing != creator_editing {
+            self.dock_specs.edit(|specs| specs.creator_editing = creator_editing);
+        }
         let timeline_title = open.is_empty().then(|| crate::sequence_tabs::label(&open, active));
         if self.dock_specs.timeline_title != timeline_title {
             self.dock_specs.edit(|specs| specs.timeline_title = timeline_title);
@@ -370,7 +378,8 @@ impl FilmcraftApp {
             .close_others_item(true)
             .float_on_empty_drop(false)
             .title_bar_docks(false)
-            .wheel_selects_tabs(true);
+            .wheel_selects_tabs(true)
+            .titled_headers(creator_editing);
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(body).id_salt("filmcraft-dock-area"));
         child.set_clip_rect(body.intersect(ui.clip_rect()));
         let focus = self.dock_focus_pass;
@@ -593,15 +602,41 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         ui.allocate_rect(rect, Sense::hover());
     }
 
-    /// The Timeline's sequence tabs, while it shows any, after the group's own tabs.
-    fn group_header(&mut self, panels: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
-        if panels.get(active) != Some(&PanelKind::Timeline) || self.open.is_empty() {
-            return;
+    /// Creator categories and the smaller panel groups share a titled dock header. The
+    /// framework still owns each group, its menu and its drag handle; these buttons activate
+    /// the original FilmCraft panels in place of the native tab strip.
+    fn group_header(&mut self, members: &[PanelKind], active: usize, ui: &mut egui::Ui, _cx: &mut BodyCx<'_>) {
+        let Some(shown) = members.get(active).copied() else { return };
+        if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
+            // Match the header row reserved by the dock style; do not grow into the panel body.
+            ui.set_min_height(DockSizes::of_scope(ui).strip);
         }
-        let events = crate::sequence_tabs::show(ui, self.app, &self.open, self.active);
-        // A sizing pass only measures the header: the events are the shown pass's.
-        if !ui.is_sizing_pass() {
-            self.seq_events.extend(events);
+
+        if self.app.ui.mode == crate::state::Mode::Edit && self.app.ui.workspace == "Editing" {
+            let has_creator_library = members.iter().any(|panel| panels::creator_library::is_library_panel(self.app, *panel));
+            if has_creator_library {
+                // The Creator category row is rendered in the library body, where it has
+                // enough vertical room for stacked icons and labels. Keep this native dock
+                // header at its normal compact height.
+                let other_panels: Vec<PanelKind> =
+                    members.iter().copied().filter(|panel| !panels::creator_library::is_library_panel(self.app, *panel)).collect();
+                for panel in other_panels {
+                    show_panel_selector(self.app, ui, panel, panel == shown);
+                }
+            } else {
+                let other_panels: Vec<PanelKind> = members.iter().copied().filter(|panel| *panel != shown).collect();
+                for panel in other_panels {
+                    show_panel_selector(self.app, ui, panel, false);
+                }
+            }
+        }
+
+        if shown == PanelKind::Timeline && !self.open.is_empty() {
+            let events = crate::sequence_tabs::show(ui, self.app, &self.open, self.active);
+            // A sizing pass only measures the header: the events are the shown pass's.
+            if !ui.is_sizing_pass() {
+                self.seq_events.extend(events);
+            }
         }
     }
 
@@ -669,6 +704,14 @@ impl DockPanels<PanelKind> for FilmPanels<'_> {
         !(*panel == PanelKind::Timeline
             && self.app.session.state.active_sequence.is_some()
             && matches!(command, DockCommands::ClosePanel | DockCommands::CloseOthers))
+    }
+}
+
+/// Draw a compact native-panel selector in a titled dock header.
+fn show_panel_selector(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: PanelKind, active: bool) {
+    let label = crate::i18n::I18N.t(crate::i18n::lang(), panel.title()).to_string();
+    if ToggleButton::new(label, Bind::given(active)).automation_key(format!("panel.tab.{}", panel.id())).show(ui).edit.response.clicked() {
+        app.show_panel(panel);
     }
 }
 

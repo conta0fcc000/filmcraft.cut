@@ -91,6 +91,7 @@ mod timeline_marquee_ui;
 mod timeline_option_drag_ui;
 mod timeline_ruler_menu_ui;
 mod timeline_scroll_ui;
+mod timeline_settings_ui;
 mod timeline_show_names_ui;
 mod timeline_tabs_ui;
 mod timeline_track_menu_ui;

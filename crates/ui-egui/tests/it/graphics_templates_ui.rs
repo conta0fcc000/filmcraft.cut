@@ -200,6 +200,148 @@ fn export_dialog_and_install_round_trip() {
     assert!(used.as_array().unwrap().iter().any(|f| f["family"] == "Noto Serif"), "{used}");
 }
 
+#[test]
+fn creator_categories_switch_titles_stickers_and_the_full_template_library() {
+    let mut d = Driver::demo("creator-categories");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+
+    let categories = d.ids("creator.category.");
+    assert!(categories.contains(&"creator.category.text".to_string()), "{categories:?}");
+    assert!(categories.contains(&"creator.category.stickers".to_string()), "{categories:?}");
+    assert!(categories.contains(&"creator.category.templates".to_string()), "{categories:?}");
+
+    // Text opens the actual title templates.
+    d.ok("ui.click", json!({"id": "creator.category.text"}));
+    d.frames(4);
+    let title_items = d.ids("gfxTemplates.item.");
+    assert!(title_items.contains(&"gfxTemplates.item.builtin:title-basic".to_string()));
+    for id in ["title-editorial", "title-frame", "title-quote"] {
+        assert!(title_items.contains(&format!("gfxTemplates.item.builtin:{id}")), "{id} is in the Text library: {title_items:?}");
+    }
+
+    // A selection from Text must not survive when the library switches to Stickers.
+    d.ok("ui.click", json!({"id": "gfxTemplates.item.builtin:title-basic"}));
+    d.frames(2);
+    d.ok("ui.click", json!({"id": "creator.category.stickers"}));
+    d.frames(4);
+    let sticker_library = d.exec("graphics.template.list", json!({"category": "Stickers"}));
+    let sticker_library = sticker_library.as_array().expect("sticker library");
+    assert_eq!(sticker_library.len(), 16, "all sixteen original stickers are registered");
+    for id in ["sticker-new", "sticker-subscribe", "sticker-like", "sticker-bonus", "sticker-limited", "sticker-play", "sticker-warning"] {
+        let expected = format!("builtin:{id}");
+        assert!(sticker_library.iter().any(|entry| entry["id"].as_str() == Some(expected.as_str())), "{id} is in the sticker library: {sticker_library:?}");
+    }
+    assert!(!sticker_library.iter().any(|entry| entry["id"] == "builtin:title-basic"));
+
+    // The grid virtualizes cards outside the current viewport. Search for a card before
+    // asserting it is interactable instead of assuming every card is mounted simultaneously.
+    d.ok("ui.set", json!({"gfxTemplates": {"browser": {"filter": "new"}}}));
+    d.frames(4);
+    assert!(d.has("gfxTemplates.item.builtin:sticker-new"), "the New sticker appears in the filtered grid");
+
+    d.exec("playhead.set", json!({"seconds": 300}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(2);
+    assert!(d.clips_named("Title – Basic").is_empty(), "Apply must not place the title hidden by the new category");
+
+    // A sticker is a real two-layer graphic and its text remains editable after placement.
+    d.ok("ui.click", json!({"id": "gfxTemplates.item.builtin:sticker-new"}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+    let clips = d.clips_named("Sticker – New");
+    assert_eq!(clips.len(), 1, "the sticker was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 2, "badge and label are separate editable layers");
+    assert!(layers.iter().any(|layer| layer["text"] == "NEW"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.label"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "WELCOME"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "WELCOME"), "{edited}");
+
+    // Templates opens the complete library, not a fixed Text or Sticker subset.
+    d.ok("ui.click", json!({"id": "creator.category.templates"}));
+    d.frames(4);
+    let all_templates = d.exec("graphics.template.list", json!({}));
+    let all_templates = all_templates.as_array().expect("full template library");
+    for id in ["builtin:title-basic", "builtin:lower-third-slab", "builtin:lower-third-broadcast", "builtin:lower-third-compact", "builtin:sticker-new"] {
+        assert!(all_templates.iter().any(|entry| entry["id"].as_str() == Some(id)), "{id} in the full library: {all_templates:?}");
+    }
+
+    d.ok("ui.set", json!({"gfxTemplates": {"browser": {"filter": "broadcast"}}}));
+    d.frames(4);
+    assert!(d.has("gfxTemplates.item.builtin:lower-third-broadcast"), "the full-library search exposes the Broadcast lower third");
+}
+
+/// New title presets are real multi-layer graphics and keep their text controls editable after placement.
+#[test]
+fn creator_editorial_title_places_and_edits_its_headline() {
+    let mut d = Driver::demo("creator-editorial-title");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "creator.category.text"}));
+    d.frames(4);
+
+    let id = "gfxTemplates.item.builtin:title-editorial";
+    assert!(d.has(id), "the Editorial title is in the Text library");
+    d.ok("ui.click", json!({"id": id}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+
+    let clips = d.clips_named("Title – Editorial");
+    assert_eq!(clips.len(), 1, "the Editorial title was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 3, "eyebrow, headline and subtitle remain independent");
+    assert!(layers.iter().any(|layer| layer["text"] == "THE ART OF THE CUT"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.title"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "NEW HEADLINE"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "NEW HEADLINE"), "{edited}");
+}
+
+/// A newly-added creator sticker uses the same real template pipeline: placement, two editable
+/// graphic layers, and a live text control in Essential Graphics ▸ Edit.
+#[test]
+fn creator_subscribe_sticker_places_and_edits_its_label() {
+    let mut d = Driver::demo("creator-subscribe-sticker");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "creator.category.stickers"}));
+    d.ok("ui.set", json!({"gfxTemplates": {"browser": {"filter": "subscribe"}}}));
+    d.frames(4);
+
+    let id = "gfxTemplates.item.builtin:sticker-subscribe";
+    assert!(d.has(id), "the Subscribe sticker is in the creator library");
+    d.ok("ui.click", json!({"id": id}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+
+    let clips = d.clips_named("Sticker – Subscribe");
+    assert_eq!(clips.len(), 1, "the Subscribe sticker was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 2, "badge and label stay independently editable");
+    assert!(layers.iter().any(|layer| layer["text"] == "SUB NOW"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.label"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "FOLLOW"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "FOLLOW"), "{edited}");
+}
+
 /// #611: installing a file FilmCraft refuses (a ZIP — EffectCraft's template package renamed
 /// to .fcgt) from the Browse panel must say why on the status bar, not do nothing.
 #[test]
@@ -216,4 +358,36 @@ fn install_refused_shows_the_reason_on_the_status_bar() {
     let _ = std::fs::remove_file(&file);
     let msg = st["ui"]["status"].as_str().unwrap_or_default().to_lowercase();
     assert!(msg.contains("zip archive"), "the refused install left no visible reason: {:?}", st["ui"]["status"]);
+}
+
+/// Broadcast lower thirds use the real template pipeline and keep the speaker name editable.
+#[test]
+fn creator_broadcast_lower_third_places_and_edits_the_speaker_name() {
+    let mut d = Driver::demo("creator-broadcast-lower-third");
+    d.ok("ui.set", json!({"workspace": "Editing"}));
+    d.frames(4);
+    d.ok("ui.click", json!({"id": "creator.category.templates"}));
+    d.frames(4);
+
+    let id = "gfxTemplates.item.builtin:lower-third-broadcast";
+    assert!(d.has(id), "the Broadcast lower third is in the full template library");
+    d.ok("ui.click", json!({"id": id}));
+    d.ok("ui.click", json!({"id": "gfxTemplates.apply"}));
+    d.frames(3);
+
+    let clips = d.clips_named("Lower Third – Broadcast");
+    assert_eq!(clips.len(), 1, "the Broadcast lower third was placed once");
+    let clip = clips[0];
+    let graphic = d.exec("graphics.list", json!({"clip": clip}));
+    let layers = graphic["layers"].as_array().expect("graphic layers");
+    assert_eq!(layers.len(), 5, "panel, accent, name, role and LIVE tag remain separate");
+    assert!(layers.iter().any(|layer| layer["text"] == "Alex Morgan"), "{graphic}");
+    assert!(layers.iter().any(|layer| layer["text"] == "LIVE"), "{graphic}");
+
+    d.ok("ui.click", json!({"id": "gfxTemplates.control.name"}));
+    d.ok("ui.key", json!({"key": "Cmd+A"}));
+    d.ok("ui.type", json!({"text": "JORDAN LEE"}));
+    d.frames(2);
+    let edited = d.exec("graphics.list", json!({"clip": clip}));
+    assert!(edited["layers"].as_array().unwrap().iter().any(|layer| layer["text"] == "JORDAN LEE"), "{edited}");
 }

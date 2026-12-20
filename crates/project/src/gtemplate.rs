@@ -548,6 +548,84 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             ],
         ));
     }
+    // Broadcast lower third: a dark nameplate, accent stripe and editable live tag.
+    {
+        let mut panel = shape(1, "Panel", 0, (520.0, 900.0), (940.0, 170.0), 0x0f172a);
+        set(&mut panel, "opacity", ParamValue::Float(92.0));
+
+        let mut accent = shape(2, "Accent", 0, (62.0, 900.0), (12.0, 170.0), 0x38bdf8);
+        set(&mut accent, "opacity", ParamValue::Float(100.0));
+
+        let mut name = text(3, "Name", "Alex Morgan", (170.0, 870.0), 58.0, "SemiBold");
+        set(&mut name, "fill_color", rgb(0xffffff));
+
+        let mut role = text(4, "Role", "HOST  /  INTERVIEW", (172.0, 936.0), 30.0, "Medium");
+        set(&mut role, "fill_color", rgb(0xcbd5e1));
+        set(&mut role, "tracking", ParamValue::Float(70.0));
+
+        let mut status = text(5, "Status", "LIVE", (900.0, 900.0), 30.0, "Bold");
+        set(&mut status, "align", ParamValue::Choice(1));
+        set(&mut status, "fill_color", rgb(0xffffff));
+        set(&mut status, "background", ParamValue::Bool(true));
+        set(&mut status, "background_color", rgb(0xdc2626));
+        set(&mut status, "background_opacity", ParamValue::Float(100.0));
+        set(&mut status, "background_size", ParamValue::Float(14.0));
+        set(&mut status, "background_radius", ParamValue::Float(8.0));
+
+        v.push(builtin(
+            "lower-third-broadcast",
+            "Lower Third – Broadcast",
+            "Lower Thirds",
+            "A broadcast-style nameplate with an accent stripe and an editable LIVE label.",
+            7,
+            vec![panel, accent, name, role, status],
+            vec![
+                ctl("name", "Name", 3, "text"),
+                ctl("role", "Role", 4, "text"),
+                ctl("status", "Status", 5, "text"),
+                ctl("panel_color", "Panel Color", 1, "fill_color"),
+                ctl("accent_color", "Accent Color", 2, "fill_color"),
+                ctl("status_color", "Status Color", 5, "background_color"),
+                ctl("font", "Font", 3, "font"),
+                slider("panel_opacity", "Panel Opacity", 1, "opacity", 0.0, 100.0),
+            ],
+        ));
+    }
+    // Compact lower third: a rounded pill for creators who need a restrained speaker label.
+    {
+        let mut pill = shape(1, "Pill", 0, (380.0, 900.0), (620.0, 132.0), 0x111827);
+        set(&mut pill, "corner_radius", ParamValue::Float(66.0));
+        set(&mut pill, "opacity", ParamValue::Float(94.0));
+
+        let dot = shape(2, "Accent Dot", 1, (130.0, 900.0), (26.0, 26.0), 0x22c55e);
+
+        let mut name = text(3, "Name", "ALEX MORGAN", (400.0, 875.0), 44.0, "Bold");
+        set(&mut name, "fill_color", rgb(0xffffff));
+        set(&mut name, "tracking", ParamValue::Float(28.0));
+
+        let mut role = text(4, "Role", "CREATIVE PRODUCER", (402.0, 930.0), 26.0, "Medium");
+        set(&mut role, "fill_color", rgb(0x94a3b8));
+        set(&mut role, "tracking", ParamValue::Float(80.0));
+
+        v.push(builtin(
+            "lower-third-compact",
+            "Lower Third – Compact",
+            "Lower Thirds",
+            "A compact speaker pill with a status dot, name and role on separate editable layers.",
+            6,
+            vec![pill, dot, name, role],
+            vec![
+                ctl("name", "Name", 3, "text"),
+                ctl("role", "Role", 4, "text"),
+                ctl("pill_color", "Pill Color", 1, "fill_color"),
+                ctl("dot_color", "Dot Color", 2, "fill_color"),
+                ctl("name_color", "Name Color", 3, "fill_color"),
+                ctl("show_dot", "Show Dot", 2, "enabled"),
+                ctl("font", "Font", 3, "font"),
+            ],
+        ));
+    }
+
     // A single text layer for a plain title.
     {
         let mut title = text(1, "Title", "Title", (960.0, 540.0), 156.0, "Regular");
@@ -624,6 +702,95 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
             ],
         ));
     }
+    // Editorial title: an eyebrow, a clear headline and a supporting subtitle.
+    {
+        let mut eyebrow = text(1, "Eyebrow", "FIELD NOTES  /  2026", (960.0, 390.0), 32.0, "SemiBold");
+        set(&mut eyebrow, "align", ParamValue::Choice(1));
+        set(&mut eyebrow, "tracking", ParamValue::Float(180.0));
+        set(&mut eyebrow, "fill_color", rgb(0x38bdf8));
+
+        let mut title = text(2, "Title", "THE ART OF THE CUT", (960.0, 520.0), 112.0, "Bold");
+        set(&mut title, "align", ParamValue::Choice(1));
+        set(&mut title, "tracking", ParamValue::Float(18.0));
+
+        let mut subtitle = text(3, "Subtitle", "A short film about making things matter", (960.0, 650.0), 40.0, "Regular");
+        set(&mut subtitle, "align", ParamValue::Choice(1));
+        set(&mut subtitle, "fill_color", rgb(0xcbd5e1));
+
+        v.push(builtin(
+            "title-editorial",
+            "Title – Editorial",
+            "Titles",
+            "An editorial title with a small uppercase eyebrow, a strong headline and a supporting subtitle.",
+            6,
+            vec![eyebrow, title, subtitle],
+            vec![
+                ctl("eyebrow", "Eyebrow", 1, "text"),
+                ctl("title", "Title", 2, "text"),
+                ctl("subtitle", "Subtitle", 3, "text"),
+                ctl("accent", "Accent Color", 1, "fill_color"),
+                ctl("title_color", "Title Color", 2, "fill_color"),
+                ctl("font", "Font", 2, "font"),
+            ],
+        ));
+    }
+    // Framed title: a rounded shape and a separate title layer for independent editing.
+    {
+        let mut frame = shape(1, "Frame", 0, (960.0, 540.0), (1320.0, 230.0), 0x0f172a);
+        set(&mut frame, "corner_radius", ParamValue::Float(28.0));
+        set(&mut frame, "opacity", ParamValue::Float(92.0));
+
+        let mut title = text(2, "Title", "CHAPTER TWO", (960.0, 570.0), 98.0, "SemiBold");
+        set(&mut title, "align", ParamValue::Choice(1));
+        set(&mut title, "tracking", ParamValue::Float(70.0));
+        set(&mut title, "fill_color", rgb(0xffffff));
+
+        v.push(builtin(
+            "title-frame",
+            "Title – Frame",
+            "Titles",
+            "A centered headline on a rounded frame, with separately editable text and background.",
+            5,
+            vec![frame, title],
+            vec![
+                ctl("title", "Title", 2, "text"),
+                ctl("frame_color", "Frame Color", 1, "fill_color"),
+                ctl("text_color", "Text Color", 2, "fill_color"),
+                slider("frame_opacity", "Frame Opacity", 1, "opacity", 0.0, 100.0),
+                ctl("position", "Position", 2, "position"),
+            ],
+        ));
+    }
+    // Quote title: a quotation with a small attribution and a coloured side rule.
+    {
+        let mut quote = text(1, "Quote", "“Make every frame count.”", (1010.0, 500.0), 88.0, "Italic");
+        set(&mut quote, "align", ParamValue::Choice(1));
+        set(&mut quote, "fill_color", rgb(0xffffff));
+
+        let mut attribution = text(2, "Attribution", "A NOTE FROM THE EDITOR", (1010.0, 620.0), 34.0, "SemiBold");
+        set(&mut attribution, "align", ParamValue::Choice(1));
+        set(&mut attribution, "tracking", ParamValue::Float(100.0));
+        set(&mut attribution, "fill_color", rgb(0x94a3b8));
+
+        let rule = shape(3, "Accent Rule", 0, (350.0, 555.0), (10.0, 190.0), 0xf59e0b);
+
+        v.push(builtin(
+            "title-quote",
+            "Title – Quote",
+            "Titles",
+            "A quotation card with an attribution and a vertical accent rule.",
+            6,
+            vec![quote, attribution, rule],
+            vec![
+                ctl("quote", "Quote", 1, "text"),
+                ctl("attribution", "Attribution", 2, "text"),
+                ctl("quote_color", "Quote Color", 1, "fill_color"),
+                ctl("accent_color", "Accent Color", 3, "fill_color"),
+                ctl("font", "Font", 1, "font"),
+            ],
+        ));
+    }
+
     // End credits that roll from below the frame to above it.
     {
         let mut heading = text(1, "Heading", "CREDITS", (960.0, 160.0), 72.0, "Bold");
@@ -730,6 +897,61 @@ pub fn builtin_templates() -> Vec<GraphicsTemplate> {
         t.graphic.roll = Roll { mode: RollMode::CrawlLeft, start_off_screen: true, end_off_screen: true, ..Default::default() };
         v.push(t);
     }
+    // Original, editable sticker-style graphics. They live in the same real template browser
+    // as titles and lower thirds, so they inherit search, thumbnails, drag-and-drop and Apply.
+    let make_sticker = |id: &str, name: &str, label_text: &str, shape_kind: u32, color: u32, radius: f64, sides: f64| {
+        let mut badge = shape(1, "Badge", shape_kind, (960.0, 540.0), (660.0, 420.0), color);
+        if radius > 0.0 {
+            set(&mut badge, "corner_radius", ParamValue::Float(radius));
+        }
+        if sides >= 3.0 {
+            set(&mut badge, "sides", ParamValue::Float(sides));
+        }
+        set(&mut badge, "stroke", ParamValue::Bool(true));
+        set(&mut badge, "stroke_color", rgb(0xffffff));
+        set(&mut badge, "stroke_width", ParamValue::Float(18.0));
+        set(&mut badge, "shadow", ParamValue::Bool(true));
+        set(&mut badge, "shadow_distance", ParamValue::Float(14.0));
+        set(&mut badge, "shadow_size", ParamValue::Float(28.0));
+        let mut label = text(2, "Label", label_text, (960.0, 550.0), 142.0, "Bold");
+        set(&mut label, "align", ParamValue::Choice(1));
+        set(&mut label, "fill_color", rgb(0xffffff));
+        set(&mut label, "tracking", ParamValue::Float(45.0));
+        builtin(
+            id,
+            name,
+            "Stickers",
+            "An original, editable badge graphic for a video title or callout.",
+            5,
+            vec![badge, label],
+            vec![
+                ctl("label", "Text", 2, "text"),
+                ctl("badge_color", "Badge Color", 1, "fill_color"),
+                ctl("text_color", "Text Color", 2, "fill_color"),
+                ctl("outline_color", "Outline Color", 1, "stroke_color"),
+                slider("outline_width", "Outline Width", 1, "stroke_width", 0.0, 40.0),
+            ],
+        )
+    };
+    v.extend([
+        make_sticker("sticker-new", "Sticker – New", "NEW", 1, 0x0f766e, 0.0, 0.0),
+        make_sticker("sticker-sale", "Sticker – Sale", "SALE", 2, 0xea580c, 0.0, 12.0),
+        make_sticker("sticker-wow", "Sticker – Wow", "WOW!", 2, 0x7c3aed, 0.0, 10.0),
+        make_sticker("sticker-ok", "Sticker – OK", "OK", 1, 0x15803d, 0.0, 0.0),
+        make_sticker("sticker-tip", "Sticker – Tip", "TIP", 0, 0xca8a04, 82.0, 0.0),
+        make_sticker("sticker-live", "Sticker – Live", "LIVE", 1, 0xdc2626, 0.0, 0.0),
+        make_sticker("sticker-follow", "Sticker – Follow", "FOLLOW", 0, 0x2563eb, 64.0, 0.0),
+        make_sticker("sticker-hot", "Sticker – Hot", "HOT", 2, 0xf97316, 0.0, 12.0),
+        make_sticker("sticker-verified", "Sticker – Verified", "VERIFIED", 1, 0x16a34a, 0.0, 0.0),
+        make_sticker("sticker-alert", "Sticker – Alert", "!", 2, 0xb91c1c, 0.0, 3.0),
+        make_sticker("sticker-subscribe", "Sticker – Subscribe", "SUB NOW", 0, 0xdc2626, 74.0, 0.0),
+        make_sticker("sticker-like", "Sticker – Like", "LIKE", 2, 0x2563eb, 0.0, 10.0),
+        make_sticker("sticker-bonus", "Sticker – Bonus", "BONUS", 1, 0x15803d, 26.0, 0.0),
+        make_sticker("sticker-limited", "Sticker – Limited", "LIMITED", 2, 0x6d28d9, 0.0, 12.0),
+        make_sticker("sticker-play", "Sticker – Play", "PLAY", 1, 0x1e293b, 26.0, 0.0),
+        make_sticker("sticker-warning", "Sticker – Warning", "WARNING", 2, 0xb45309, 0.0, 3.0),
+    ]);
+
     v
 }
 
@@ -755,9 +977,13 @@ mod tests {
         let mut ids: Vec<&str> = all.iter().map(|t| t.id.as_str()).collect();
         ids.dedup();
         assert_eq!(ids.len(), all.len());
-        for cat in ["Lower Thirds", "Titles", "End Credits", "Callouts"] {
+        for cat in ["Lower Thirds", "Titles", "End Credits", "Callouts", "Stickers"] {
             assert!(all.iter().any(|t| t.category == cat), "{cat}");
         }
+        assert!(
+            all.iter().filter(|template| template.category == "Stickers").count() >= 16,
+            "the built-in Sticker library should offer at least sixteen editable designs"
+        );
         for t in all {
             t.validate().unwrap_or_else(|e| panic!("{}: {e}", t.name));
             let back = GraphicsTemplate::from_bytes(t.to_json().as_bytes()).unwrap();

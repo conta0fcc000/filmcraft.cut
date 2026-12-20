@@ -5,8 +5,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "crates/ui-egui/**"
-      - "crates/engine/**"
+      - "crates/**"
+      - "xtask/**"
+      - ".cargo/**"
+      - "rust-toolchain.toml"
+      - "build.rs"
+      - ".github/workflows/portable-windows.yml"
       - "Cargo.toml"
       - "Cargo.lock"
       - "packaging/windows/**"
@@ -14,8 +18,12 @@ on:
     types: [opened, reopened, synchronize, ready_for_review, edited]
     branches: [main]
     paths:
-      - "crates/ui-egui/**"
-      - "crates/engine/**"
+      - "crates/**"
+      - "xtask/**"
+      - ".cargo/**"
+      - "rust-toolchain.toml"
+      - "build.rs"
+      - ".github/workflows/portable-windows.yml"
       - "Cargo.toml"
       - "Cargo.lock"
       - "packaging/windows/**"
@@ -31,7 +39,10 @@ permissions:
   contents: read
 
 concurrency:
-  group: portable-windows-${{ github.run_id }}
+  # Give each source commit its own slot so an older, slow build cannot block the release candidate.
+  group: portable-windows-${{ github.event.pull_request.head.sha || github.sha }}
+  # Keep an active release build running when a newer commit arrives.
+  # GitHub keeps only the newest pending run in this concurrency group.
   cancel-in-progress: false
 
 jobs:
@@ -44,6 +55,8 @@ jobs:
       CARGO_TERM_COLOR: always
       CARGO_INCREMENTAL: 0
       CARGO_TARGET_DIR: target
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "16"
       DIST: ${{ github.workspace }}/dist/portable
       CRAFT_FONTS_DIR: ${{ github.workspace }}/craft-fonts
       CRAFT_FONTS_REQUIRED: "1"
@@ -82,21 +95,49 @@ jobs:
           targets: ${{ steps.rust.outputs.targets }}
           components: ${{ steps.rust.outputs.components }}
 
-      - name: Install WiX 5.0.2
-        shell: pwsh
-        run: |
-          $tools = Join-Path $env:RUNNER_TEMP 'filmcraft-wix'
-          dotnet tool install --tool-path $tools wix --version 5.0.2
-          if ($LASTEXITCODE -ne 0) { throw 'WiX installation failed.' }
-          $tools | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
 
       - name: Ensure compilation has no signing credentials
         shell: pwsh
         run: ./packaging/windows/sign.ps1 -CheckBuildEnvironment
 
-      - name: Build FilmCraft and create the portable archive
+      - name: Prepare stable Windows release environment
         shell: pwsh
-        run: ./packaging/windows/package.ps1 -Arch x64
+        run: |
+          @(
+            'CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS=-C target-feature=+crt-static'
+            'FILMCRAFT_REQUIRE_WINRES=1'
+            'FILMCRAFT_BUILD_CHANNEL=stable'
+          ) | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+          Write-Output "Runner: $env:RUNNER_OS / $env:RUNNER_ARCH"
+          Write-Output "Commit: $(git rev-parse HEAD)"
+          Write-Output "Rust:"
+          rustc --version
+          cargo --version
+          Write-Output "Available disk space:"
+          Get-PSDrive -Name C | Format-Table Name, Used, Free
+
+      - name: Restore Cargo registry and Windows build cache
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          shared-key: filmcraft-windows-x64-stable
+
+      - name: Compile FilmCraft binaries
+        shell: pwsh
+        run: |
+          cargo build --release --locked --timings -p filmcraft -p filmcraft-cli --features filmcraft/neural-voices --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { throw "Cargo build failed with exit code $LASTEXITCODE." }
+
+          $bin = Join-Path $env:CARGO_TARGET_DIR 'x86_64-pc-windows-msvc\release'
+          foreach ($name in @('filmcraft.exe', 'filmcraft-cli.exe')) {
+            $path = Join-Path $bin $name
+            if (-not (Test-Path -LiteralPath $path)) { throw "Cargo build did not produce $name." }
+            Get-Item -LiteralPath $path | Format-Table Name, Length, LastWriteTime
+          }
+
+      - name: Package portable ZIP without rebuilding
+        shell: pwsh
+        run: ./packaging/windows/package.ps1 -Arch x64 -SkipBuild -PortableOnly
 
       - name: Verify portable archive contents
         shell: pwsh

@@ -664,17 +664,22 @@ pub trait Launch: Drive + Sized {
         start(Self::from_parts(harness, tx))
     }
 
-    /// The demo project in the usual window ([`builder`]).
+    /// The demo project in the All Panels workspace. These fixtures exercise existing panel
+    /// behavior independently of the new default Creator Editing layout; Creator-specific tests
+    /// explicitly select Editing.
     fn demo() -> Self {
-        Self::open(demo_session(), builder())
+        let mut d = Self::open(demo_session(), builder());
+        d.ok("ui.set", json!({"workspace": "All Panels"}));
+        d
     }
 
-    /// The demo project with snapping off, so drags land where the pointer goes; frames 1/60 s
-    /// apart, as on a display.
+    /// The demo project with snapping off, in All Panels, so legacy drag tests can reach Source,
+    /// Tools and the separate Audio Meters rail; frames 1/60 s apart, as on a display.
     fn demo_snap_off() -> Self {
         let mut session = demo_session();
         session.execute("sequence.snap", json!({"on": false})).expect("snapping off");
         let mut d = Self::open(session, builder().with_step_dt(1.0 / 60.0));
+        d.ok("ui.set", json!({"workspace": "All Panels"}));
         d.ok("ui.elements", json!({"prefix": "timeline.clip."}));
         d
     }

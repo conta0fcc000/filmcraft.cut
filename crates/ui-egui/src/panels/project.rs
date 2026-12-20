@@ -23,7 +23,8 @@ use craft::browse::ui::bin::{BinEvent, BinSettings, BinState, BinView, MediaBin,
 use craft::browse::ui::{FreePlacement, FreeformCard};
 use craft::keymap::{CommandRef, Mods};
 use craft::menu::Node;
-use craft::theme::TypeRole;
+use craft::theme::{TypeRole, Variant};
+use craft::ui::buttons::Button;
 use craft::ui::contract::overlay::Anchor;
 use craft::ui::contract::{Bind, ColumnEvent, ColumnSort, ColumnSpec, Gap, ListDrag, Pad, PopupKind, Props as _, RowAlign, Show as _, ShowContainer as _};
 use craft::ui::display::{Picture, PictureSize, Shade, Text};
@@ -158,8 +159,11 @@ pub type Actions = Vec<(String, Value)>;
 /// The footer's host actions, by their place as `MediaBin` counts them: the end actions, then the others.
 const CLEAR: usize = 0;
 const NEW_ITEM: usize = 1;
-const FIND: usize = 2;
-const AUTOMATE: usize = 3;
+const IMPORT: usize = 2;
+const FIND: usize = 3;
+const AUTOMATE: usize = 4;
+const FIND_WITHOUT_IMPORT: usize = 2;
+const AUTOMATE_WITHOUT_IMPORT: usize = 3;
 
 /// The framework's name column.
 pub(crate) const NAME: ColumnKey = ColumnKey::new("name");
@@ -176,6 +180,11 @@ fn valid_bin(app: &FilmcraftApp, b: Option<u64>) -> Option<BinId> {
 /// Text size of the panel (Font Size).
 pub fn font(app: &FilmcraftApp) -> f32 {
     app.session.prefs.project_panel.view.font_size.points()
+}
+
+/// Whether the Project panel is using the CapCut-inspired creator workspace.
+fn creator_workspace(app: &FilmcraftApp, panel: Panel) -> bool {
+    app.ui.mode == crate::state::Mode::Edit && app.ui.workspace == "Editing" && panel == Panel::Main
 }
 
 /// The panel the user works in: the focused bin window, else the Project panel's shown tab.
@@ -679,10 +688,9 @@ fn icon_sort_columns() -> Vec<ColumnSpec> {
 
 /// The footer's host actions, as production orders them from the end edge: Clear and New Item (a menu, and a drop
 /// target that makes a sequence from the dropped clips, #2855) between New Bin and the end edge, then Find and
-/// Automate to Sequence past New Bin. Returns the end actions and the others.
-fn footer_actions(app: &FilmcraftApp) -> ([FooterAction; 2], [FooterAction; 2]) {
+/// Automate to Sequence past New Bin. In the Editing creator workspace Import moves to the content toolbar.
+fn footer_actions(app: &FilmcraftApp, include_import: bool) -> ([FooterAction; 2], Vec<FooterAction>) {
     let clear = crate::panels::project_views::clear_params(&app.session.state.project_selection, app.ui.project_panel.selected_bin);
-    // in the order of CLEAR and NEW_ITEM, then FIND and AUTOMATE
     let end = [
         FooterAction::new(IconId::new("trash"), tl!("Clear (Delete)")).key("button.project.delete").enabled(clear.is_some()),
         FooterAction::new(IconId::new("new_file"), tl!("New Item"))
@@ -690,12 +698,16 @@ fn footer_actions(app: &FilmcraftApp) -> ([FooterAction; 2], [FooterAction; 2]) 
             .popup(PopupKind::Menu)
             .accepts_drops::<ListDrag<ProjectKey>>(|drag| drag.keys.iter().any(|key| matches!(key, ProjectKey::Item(_)))),
     ];
-    let others = [
-        FooterAction::new(IconId::new("search"), tl!("Find")).key("button.find"),
+    let mut others = Vec::with_capacity(if include_import { 3 } else { 2 });
+    if include_import {
+        others.push(FooterAction::new(IconId::new("import"), tl!("Import")).key("button.project.import"));
+    }
+    others.push(FooterAction::new(IconId::new("search"), tl!("Find")).key("button.find"));
+    others.push(
         FooterAction::new(IconId::new("automate"), tl!("Automate to Sequence"))
             .key("button.clip.automateToSequence")
             .enabled(app.session.is_enabled("clip.automateToSequence")),
-    ];
+    );
     (end, others)
 }
 
@@ -813,6 +825,21 @@ fn show_body(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Panel) {
     let prefs = app.session.prefs.project_panel.clone();
     let preview = prefs.preview_area.then(|| preview_of(app));
     let shown = shown_bin_of(app, panel);
+    let creator = creator_workspace(app, panel);
+    if creator {
+        let import = Button::new(tl!("Import").to_string())
+            .icon(IconSpec::svg(IconId::new("add")))
+            .variant(Variant::PRIMARY)
+            .automation_key(format!("{prefix}.importTop"))
+            .show(ui);
+        if import.clicks > 0 {
+            let params = if shown == app.session.project.root.id { json!({}) } else { json!({"bin": shown.0}) };
+            if let Err(error) = crate::menus::invoke(app, &ctx, "file.import", params) {
+                app.ui.status = error;
+            }
+        }
+        ui.add_space(4.0);
+    }
     // the canvas width the Freeform cards wrap at, unscaled: the layout commands get the same one
     let width = ui.available_width() / state.settings.zoom.max(0.01) as f32;
     // the Freeform layout only where it shows: a large bin's layout is too slow to work out on every pass of the others
@@ -837,7 +864,7 @@ fn show_body(app: &mut FilmcraftApp, ui: &mut egui::Ui, panel: Panel) {
         let model = FilmBins::new(app, top, panel == Panel::Main && state.settings.view == BinView::List, durations);
         let source = FilmThumbs { app };
         let label = if panel == Panel::Main { tl!("Project") } else { tl!("Bin") };
-        let (end_actions, other_actions) = footer_actions(app);
+        let (end_actions, other_actions) = footer_actions(app, !creator);
         let mut bin = MediaBin::new(label, Bind::bound(&mut state), &model)
             .selection(Bind::bound(&mut selection))
             .thumbnails(&thumbnails, &source)
@@ -1104,8 +1131,17 @@ fn apply_events(
                     let anchor = new_item.map_or(Anchor::Pointer, Anchor::Rect);
                     app.ui.project_panel.menu = Some(HeldMenu { panel, target: MenuTarget::NewItem, anchor });
                 }
-                FIND => actions.push(("edit.find".into(), json!({}))),
-                AUTOMATE => actions.push(("clip.automateToSequence".into(), json!({}))),
+                IMPORT if !creator_workspace(app, panel) => {
+                    let shown = shown_bin_of(app, panel);
+                    let params = if shown == app.session.project.root.id { json!({}) } else { json!({"bin": shown.0}) };
+                    actions.push(("file.import".into(), params));
+                }
+                action if action == if creator_workspace(app, panel) { FIND_WITHOUT_IMPORT } else { FIND } => {
+                    actions.push(("edit.find".into(), json!({})));
+                }
+                action if action == if creator_workspace(app, panel) { AUTOMATE_WITHOUT_IMPORT } else { AUTOMATE } => {
+                    actions.push(("clip.automateToSequence".into(), json!({})));
+                }
                 _ => {}
             },
             BinEvent::FooterDrop { action: NEW_ITEM, keys, .. } => {
