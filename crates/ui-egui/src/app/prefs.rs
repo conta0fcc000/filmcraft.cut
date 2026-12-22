@@ -134,7 +134,11 @@ impl FilmcraftApp {
                 self.set_workspace(&w);
                 self.restore_remembered_layout(&w);
             } else if self.unrestored_layout.is_none() {
+                // A fresh install (no saved workspace) opens in the fixed
+                // Simple layout; a remembered layout from a damaged file
+                // stays untouched, as before.
                 self.workspace_restored = true;
+                self.set_workspace(dock::CUT_WORKSPACE);
             }
         }
         self.applied_prefs = Some(p);

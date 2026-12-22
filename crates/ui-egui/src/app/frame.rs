@@ -6,6 +6,7 @@ use craft::ui::popover::DropVeil;
 use craft::ui::runtime::env::WindowKey;
 use craft::ui::sections::{DialogRole, FooterButton};
 use craft::ui::shell::{AppShell, ScreenMode};
+use egui::{Rect, pos2, vec2};
 
 use super::{FilmcraftApp, Tick, header, panels, state, updates_ui};
 use crate::i18n::{I18N, lang};
@@ -94,7 +95,17 @@ impl FilmcraftApp {
         let shown = AppShell::new(WindowKey::main())
             .screen_mode(Bind::given(screen))
             .window_title(title)
-            .title_bar_if(show_header, |_: &FilmcraftApp| None, |ui, cx: &mut BodyCx<'_>, app: &mut FilmcraftApp| header::show(app, ui, cx))
+            .title_bar_if(
+                show_header,
+                |_: &FilmcraftApp| None,
+                |ui, cx: &mut BodyCx<'_>, app: &mut FilmcraftApp| {
+                    if crate::cut::is_simple(app) {
+                        crate::cut::header(app, ui, cx);
+                    } else {
+                        header::show(app, ui, cx);
+                    }
+                },
+            )
             .status(
                 show_status_bar,
                 |_: &FilmcraftApp| None,
@@ -144,7 +155,22 @@ impl FilmcraftApp {
                 let _ = DropVeil::new(tl!("Import").to_string()).positional().show_with_files(ui, |ui, files| {
                     dropped = files.map(|files| files.files.clone()).unwrap_or_default();
                     match app.ui.mode {
-                        state::Mode::Edit => app.dock_area(ui, rect),
+                        state::Mode::Edit => {
+                            // Simple: the tool strip takes the top of the
+                            // body and the dock area draws below it.
+                            if crate::cut::is_simple(app) {
+                                const STRIP: f32 = 52.0;
+                                let strip_rect = Rect::from_min_size(rect.min, vec2(rect.width(), STRIP));
+                                crate::cut::tool_strip(app, ui, strip_rect);
+                                let dock_rect = Rect::from_min_size(
+                                    pos2(rect.min.x, rect.min.y + STRIP),
+                                    vec2(rect.width(), (rect.height() - STRIP).max(0.0)),
+                                );
+                                app.dock_area(ui, dock_rect);
+                            } else {
+                                app.dock_area(ui, rect);
+                            }
+                        }
                         state::Mode::Home => panels::home::show(app, ui),
                         state::Mode::Import => panels::import_mode::show(app, ui),
                         state::Mode::Export => panels::export_mode::show(app, ui),

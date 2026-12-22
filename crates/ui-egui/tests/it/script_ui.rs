@@ -1997,7 +1997,7 @@ fn opening_script_panel_preserves_workspace_and_empty_state_has_actions() {
     let mut driver = Driver::new();
     driver.ok("ui.menu.invoke", json!({"id": "window.panel.Script"}));
     let state = driver.ok("ui.inspect", json!({}));
-    assert_eq!(state["ui"]["workspace"], "Editing");
+    assert_eq!(state["ui"]["workspace"], "Simple");
     let _ = driver.rect("script.new");
     let _ = driver.rect("script.import");
     driver.ok("ui.click", json!({"id":"script.settings"}));

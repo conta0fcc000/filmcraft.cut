@@ -188,7 +188,7 @@ fn built_in_keeps_saved_changes_and_restores(d: &mut Driver) {
 fn save_switch_reset_rename_delete_and_restart() {
     let data = data_dir("cycle");
     let mut d = Driver::launch(&data);
-    assert_eq!(d.workspace(), "Editing");
+    assert_eq!(d.workspace(), "Simple");
     assert!(d.shows(PanelKind::Metadata));
 
     // Save as New Workspace: the current layout under a new name, now the current workspace
@@ -212,6 +212,7 @@ fn save_switch_reset_rename_delete_and_restart() {
             "Learning",
             "Lined Script",
             "Review",
+            "Simple",
             "Vertical",
             "Reset to Saved Layout",
             "Save Changes to this Workspace",
@@ -257,9 +258,9 @@ fn save_switch_reset_rename_delete_and_restart() {
     assert!(!d.shows(PanelKind::Metadata));
     assert!(d.workspaces_menu().iter().any(|(l, c)| l == "Fine Cut" && *c));
 
-    // delete the current user workspace: back to Editing, gone from the menu and the file
+    // delete the current user workspace: back to Simple, gone from the menu and the file
     assert_eq!(d.menu("window.workspace.delete", json!({"name": "Fine Cut"}))["deleted"], "Fine Cut");
-    assert_eq!(d.workspace(), "Editing");
+    assert_eq!(d.workspace(), "Simple");
     assert!(!d.workspaces_menu().iter().any(|(l, _)| l == "Fine Cut"));
     assert_eq!(saved_file(&data)["saved"], json!([]));
     let _ = std::fs::remove_dir_all(&data);
@@ -272,17 +273,17 @@ fn save_switch_reset_rename_delete_and_restart() {
 fn the_layout_in_use_at_close_comes_back_without_saving() {
     let data = data_dir("remember");
     let mut d = Driver::launch(&data);
-    assert_eq!(d.workspace(), "Editing");
+    assert_eq!(d.workspace(), "Simple");
     assert!(d.shows(PanelKind::Metadata));
     d.ok("ui.panel.close", json!({"panel": "Metadata"}));
     // the exit path is what remembers it
     eframe::App::on_exit(d.app());
-    assert_eq!(saved_file(&data)["last"]["name"], "Editing");
+    assert_eq!(saved_file(&data)["last"]["name"], "Simple");
     assert_eq!(saved_file(&data)["saved"], json!([]), "nothing was saved as a workspace");
     drop(d);
 
     let mut d = Driver::launch(&data);
-    assert_eq!(d.workspace(), "Editing");
+    assert_eq!(d.workspace(), "Simple");
     assert!(!d.shows(PanelKind::Metadata), "the layout in use at close comes back");
     d.menu("window.workspace.reset", json!({}));
     assert!(d.shows(PanelKind::Metadata), "Reset to Saved Layout returns to the saved layout");

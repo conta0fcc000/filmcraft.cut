@@ -163,6 +163,7 @@ pub const UI_COMMANDS: &[UiCommand] = &[
     uic!("window.workspace.audio", "Audio", ["Window", "Workspaces"], Some("Alt+Shift+5")),
     uic!("window.workspace.captionsandgraphics", "Captions and Graphics", ["Window", "Workspaces"], Some("Alt+Shift+6")),
     uic!("window.workspace.linedscript", "Lined Script", ["Window", "Workspaces"], None),
+    uic!("window.workspace.simple", "Simple", ["Window", "Workspaces"], None),
     uic!("script.openPanel", "Open in Lined Script", [], None),
     uic!("script.findInScript", "Find in Lined Script", [], None),
     uic!("script.playTake", "Play Lined Script Take", [], None),

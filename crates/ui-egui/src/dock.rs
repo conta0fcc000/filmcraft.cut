@@ -181,8 +181,19 @@ pub fn display_name(name: &str) -> &str {
     filmcraft_engine::shortcuts::panel_label(name)
 }
 
-pub const WORKSPACES: [&str; 11] =
-    ["Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
+pub const WORKSPACES: [&str; 12] =
+    ["Simple", "Editing", "Assembly", "Color", "Effects", "Audio", "Captions and Graphics", "Lined Script", "Vertical", "Learning", "Review", "All Panels"];
+
+/// The fixed, minimal workspace: media on the left, the Program monitor in the
+/// middle, details on the right and the Timeline across the bottom, with the
+/// `cut` header and tool strip. It is the launch default for a fresh install;
+/// a saved `workspaces.json` still wins.
+pub const CUT_WORKSPACE: &str = "Simple";
+
+/// Whether `name` is the fixed minimal workspace (see [`CUT_WORKSPACE`]).
+pub fn is_cut_workspace(name: &str) -> bool {
+    name == CUT_WORKSPACE
+}
 
 /// The user's workspaces file, beside `preferences.json` in the data directory.
 pub const WORKSPACES_FILE: &str = "workspaces.json";
@@ -812,6 +823,12 @@ const TOOLS_WIDTH: f32 = 40.0;
 const OLD_TOOLS_WIDTH: f32 = 64.0;
 /// The width of the Audio Meters in the built-in workspaces, in points.
 const METERS_WIDTH: f32 = 116.0;
+/// The width of the media column in the Simple workspace, in points.
+const CUT_LEFT_WIDTH: f32 = 360.0;
+/// The width of the details column in the Simple workspace, in points.
+const CUT_RIGHT_WIDTH: f32 = 320.0;
+/// The height of the Timeline in the Simple workspace, in points.
+const CUT_TIMELINE_HEIGHT: f32 = 300.0;
 
 /// The default layout of a named workspace.
 pub fn workspace(name: &str) -> Layout {
@@ -831,6 +848,25 @@ fn workspace_root(name: &str) -> Node<PanelKind> {
         )
     };
     match name {
+        // Simple (the launch default): one fixed arrangement with no tool rail
+        // or meters — media tabs on the left, the Program monitor alone in the
+        // middle, details tabs on the right, the Timeline across the bottom.
+        // The `cut` header and tool strip above it switch the left and right
+        // tab groups; every panel stays a docked panel, so dragging, menus
+        // and shortcuts keep working exactly as in the other workspaces.
+        "Simple" => vsplit(
+            SplitSize::FixedSecond(CUT_TIMELINE_HEIGHT),
+            hsplit(
+                SplitSize::FixedFirst(CUT_LEFT_WIDTH),
+                tabs(&[Project, MediaBrowser, Effects, Text, AudioTrackMixer], 0),
+                hsplit(
+                    SplitSize::FixedSecond(CUT_RIGHT_WIDTH),
+                    tabs(&[Program], 0),
+                    tabs(&[Info, Metadata, Properties, EffectControls, EssentialGraphics], 0),
+                ),
+            ),
+            tabs(&[Timeline], 0),
+        ),
         "Assembly" => vsplit(
             Ratio(0.52),
             hsplit(
@@ -1041,14 +1077,41 @@ mod tests {
     }
 
     /// In every built-in workspace Tools and the Audio Meters keep their widths as the window
-    /// resizes; every other group resizes with it.
+    /// resizes; every other group resizes with it. Simple has no tool rail or meters: its
+    /// media, details and Timeline columns keep their widths instead.
     #[test]
     fn workspaces_fix_only_tools_and_meters() {
         for w in WORKSPACES {
             let layout = workspace(w);
             let fixed = layout.root.as_ref().map(fixed_splits).unwrap_or_default();
-            assert_eq!(fixed, vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)], "{w}");
+            let want = if w == CUT_WORKSPACE {
+                vec![SplitSize::FixedSecond(CUT_TIMELINE_HEIGHT), SplitSize::FixedFirst(CUT_LEFT_WIDTH), SplitSize::FixedSecond(CUT_RIGHT_WIDTH)]
+            } else {
+                vec![SplitSize::FixedFirst(TOOLS_WIDTH), SplitSize::FixedSecond(METERS_WIDTH)]
+            };
+            assert_eq!(fixed, want, "{w}");
         }
+    }
+
+    #[test]
+    fn simple_workspace_is_one_fixed_media_preview_details_timeline() {
+        let layout = workspace(CUT_WORKSPACE);
+        layout.validate().unwrap();
+        assert!(layout.contains(&PanelKind::Project));
+        assert!(layout.contains(&PanelKind::Program));
+        assert!(layout.contains(&PanelKind::Info));
+        assert!(layout.contains(&PanelKind::Timeline));
+        assert!(!layout.contains(&PanelKind::Tools), "Simple has no tool rail");
+        assert!(!layout.contains(&PanelKind::AudioMeters), "Simple has no meters rail");
+        // The Timeline sits alone across the bottom and the Program monitor
+        // alone in the middle, so the preview is never a tab behind another.
+        let Some(Node::Split { axis, second, .. }) = &layout.root else { panic!("Simple is a top/bottom split") };
+        assert_eq!(*axis, Axis::Y);
+        assert!(matches!(&**second, Node::Tabs { panels, .. } if panels == &[PanelKind::Timeline]), "{second:?}");
+        let Some(Node::Split { first, .. }) = &layout.root else { panic!("Simple is a top/bottom split") };
+        let Node::Split { second: middle, .. } = &**first else { panic!("Simple's top row is a side-by-side split") };
+        let Node::Split { first: preview, .. } = &**middle else { panic!("Simple's top row is media | preview | details") };
+        assert!(matches!(&**preview, Node::Tabs { panels, .. } if panels == &[PanelKind::Program]), "{preview:?}");
     }
 
     /// A saved workspace keeps its docked fixed split sizes and ratios; a floating window saved

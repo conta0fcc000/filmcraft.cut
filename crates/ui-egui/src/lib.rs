@@ -52,6 +52,7 @@ pub mod appearance;
 pub mod automation;
 pub mod control;
 pub mod control_holds;
+pub mod cut;
 pub mod dock;
 mod dock_ui;
 mod drag;
